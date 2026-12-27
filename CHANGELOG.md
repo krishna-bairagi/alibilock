@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0] - 2026-12-28
+
+### Added
+- **Deterministic PR & CI Gate Regression-Suppression Auditor (`auditPrCiSabotage` + `alibilock audit-ci`)**: catches `continue-on-error: true`, `if: false`, `|| true` exit-code swallowing, deleted CI test steps, and `--no-verify` hook bypasses in unified git diffs at 100% recall / 0% FPR.
+- **`alibilock audit-calls` CLI Subcommand**: offline CI-gateable postcondition & silent tool-call failure auditor.
+- **Reproducible SLSA Build Provenance (`release.yml`)** & hardened `--no-env-file` GitHub Composite Action (`action.yml`).
+
 ## [0.6.0] - 2026-12-28
 
 ### Added

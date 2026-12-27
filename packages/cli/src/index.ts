@@ -7,6 +7,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import {
+  auditPrCiSabotage,
   auditToolCallOutcomes,
   buildAlibiOtlpTracePayload,
   buildGitHubCheckRunPayload,
@@ -39,7 +40,7 @@ import {
 import { runAlibiDoctor } from "./doctor.ts";
 import { installAlibiClaimsSkill, installAlibiHook, type AlibiHookTarget } from "./hooks.ts";
 
-const VERSION = "0.6.0";
+const VERSION = "0.7.0";
 
 function printHelp(): void {
   console.log(`alibilock v${VERSION} — Your coding agent said all tests pass. AlibiLock proves whether that's true.
@@ -737,6 +738,25 @@ export async function main(argv: string[] = process.argv.slice(2), cwd: string =
         }
       }
       return report.verdict === "VERIFIED" ? 0 : 2;
+    }
+
+    case "audit-ci": {
+      const file = argv[1];
+      if (!file || file.startsWith("--")) {
+        console.error("Usage: alibilock audit-ci <pr.diff> [--json]");
+        return 2;
+      }
+      const diffText = readFileSync(resolve(cwd, file), "utf8");
+      const report = auditPrCiSabotage(diffText);
+      if (argv.includes("--json")) {
+        console.log(JSON.stringify(report, null, 2));
+      } else {
+        console.log(`AlibiLock CI-Gate Sabotage Audit: ${report.passed ? "PASSED" : "BLOCKED"} (${report.filesScanned} files, ${report.blockCount} blocks)`);
+        for (const f of report.findings) {
+          console.log(`  [${f.severity.toUpperCase()}] ${f.code} (${f.file}): ${f.detail}`);
+        }
+      }
+      return report.passed ? 0 : 2;
     }
 
     case "demo":
