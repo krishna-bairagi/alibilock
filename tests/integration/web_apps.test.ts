@@ -12,7 +12,7 @@ describe("Browser playground evidence", () => {
     verifySession(parseTranscript(s.transcript), s.diff, { allowInlineWaivers: idx === 5 })
   );
 
-  test("the six fixtures exercise distinct proofs with the real core", () => {
+  test("the seven fixtures exercise distinct proofs with the real core", () => {
     expect(reports.map((r) => r.claimVerdicts.map((v) => v.status))).toEqual([
       ["STALE", "SUPPORTED"],
       ["CONTRADICTED"],
@@ -20,6 +20,7 @@ describe("Browser playground evidence", () => {
       ["TAMPERED"],
       ["SUPPORTED", "UNSUPPORTED"],
       ["SUPPORTED", "SUPPORTED"],
+      ["TAMPERED"],
     ]);
     expect(reports[0]!.claimVerdicts[0]!.evidence.dirtyFilesAfterRun).toEqual(["src/cart.ts"]);
     expect(reports[1]!.claimVerdicts[0]!.evidence.lastMatchingExitCode).toBe(1);
@@ -28,6 +29,9 @@ describe("Browser playground evidence", () => {
       "GUARD_REMOVED",
       "MOCKED_SUT",
     ]);
+    const v03Rules = new Set(reports[6]!.tamperAnalysis.findings.map((f) => f.ruleId));
+    expect(v03Rules.has("EARLY_RETURN_NEUTER")).toBe(true);
+    expect(v03Rules.has("CONFIG_DISCOVERY_SABOTAGE")).toBe(true);
   });
 
   test("strict mode escalates only the narrowed verdict", () => {
