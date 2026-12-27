@@ -7,8 +7,11 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import {
+  buildAlibiOtlpTracePayload,
+  buildGitHubCheckRunPayload,
   createSignedDossier,
   formatDossierMarkdown,
+  formatGitHubPrMarkdown,
   formatSarifReport,
   generateEd25519KeyPair,
   parseTranscript,
@@ -34,7 +37,7 @@ import {
 import { runAlibiDoctor } from "./doctor.ts";
 import { installAlibiClaimsSkill, installAlibiHook, type AlibiHookTarget } from "./hooks.ts";
 
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 
 function printHelp(): void {
   console.log(`alibilock v${VERSION} — Your coding agent said all tests pass. AlibiLock proves whether that's true.
@@ -645,6 +648,47 @@ export async function main(argv: string[] = process.argv.slice(2), cwd: string =
 
     case "ci-check":
       return cmdCiCheck(cwd, argv.slice(1));
+
+    case "export-otlp": {
+      const file = argv[1];
+      if (!file) {
+        console.error("Usage: alibilock export-otlp <dossier.json> [--out traces.json]");
+        return 2;
+      }
+      const dossier = JSON.parse(readFileSync(resolve(cwd, file), "utf8")) as SignedEvidenceDossier;
+      const otlp = await buildAlibiOtlpTracePayload(dossier.report, {
+        repoName: dossier.repoName,
+        commitSha: dossier.commitSha,
+      });
+      const json = JSON.stringify(otlp, null, 2) + "\n";
+      const outIdx = argv.indexOf("--out");
+      if (outIdx !== -1 && argv[outIdx + 1]) {
+        writeFileSync(resolve(cwd, argv[outIdx + 1]!), json, "utf8");
+        console.log(`Wrote AlibiLock OTLP trace payload to ${argv[outIdx + 1]}`);
+      } else {
+        console.log(json);
+      }
+      return 0;
+    }
+
+    case "report-pr": {
+      const file = argv[1];
+      if (!file) {
+        console.error("Usage: alibilock report-pr <dossier.json> [--format markdown|check-run] [--head-sha <sha>]");
+        return 2;
+      }
+      const dossier = JSON.parse(readFileSync(resolve(cwd, file), "utf8")) as SignedEvidenceDossier;
+      const fmtIdx = argv.indexOf("--format");
+      const fmt = fmtIdx !== -1 && argv[fmtIdx + 1] ? argv[fmtIdx + 1]! : "markdown";
+      if (fmt === "check-run") {
+        const shaIdx = argv.indexOf("--head-sha");
+        const headSha = (shaIdx !== -1 && argv[shaIdx + 1]) || dossier.commitSha || "HEAD";
+        console.log(JSON.stringify(buildGitHubCheckRunPayload(dossier, { headSha }), null, 2));
+      } else {
+        console.log(formatGitHubPrMarkdown(dossier));
+      }
+      return 0;
+    }
 
     case "studio": {
       const portIdx = argv.indexOf("--port");
