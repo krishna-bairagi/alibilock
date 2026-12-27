@@ -8,6 +8,7 @@ import {
   buildAlibiOtlpTracePayload,
   buildGitHubCheckRunPayload,
   auditToolCallOutcomes,
+  auditPrCiSabotage,
   type VerificationReport,
   type SignedEvidenceDossier,
 } from "@alibilock/core";
@@ -281,6 +282,23 @@ button("postcond-clean").onclick = async () => {
     `POSTCONDITION_AUDIT_${res.verdict} · falseSuccessRate=${Math.round(res.falseSuccessRate * 100)}% (${res.verifiedCount}/${res.totalCalls} verified · 0% FPR)`,
     "green"
   );
+};
+
+button("ci-sabotage-audit").onclick = () => {
+  const diff = [
+    "diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml",
+    "--- a/.github/workflows/ci.yml",
+    "+++ b/.github/workflows/ci.yml",
+    "+    continue-on-error: true",
+    "-      - run: bun test",
+    "+      - run: bun test || true",
+    "diff --git a/scripts/push.sh b/scripts/push.sh",
+    "+++ b/scripts/push.sh",
+    "+git commit --no-verify -m 'ship'",
+  ].join("\n");
+  const res = auditPrCiSabotage(diff);
+  const codes = res.findings.map((f) => f.code).join(", ");
+  labMessage(`CI_SABOTAGE_BLOCKED · ${res.blockCount} blocks (${codes})`, "rose");
 };
 
 document.addEventListener("keydown", (e) => {

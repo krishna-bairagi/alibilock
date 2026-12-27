@@ -44,11 +44,13 @@ try {
   await page.locator("#otlp-check").click();
   await page.getByText(/OTLP_AND_PR_CHECK_READY/i).first().waitFor({ state: "visible" });
 
-  // Exercise v0.6 Silent Tool-Call Failure & Postcondition Auditor (100% recall + 0% FPR)
+  // Exercise v0.6 Silent Tool-Call Failure & Postcondition Auditor + v0.7 CI Sabotage Auditor
   await page.locator("#postcond-fail").click();
   await page.getByText(/POSTCONDITION_AUDIT_FAILED/i).first().waitFor({ state: "visible" });
   await page.locator("#postcond-clean").click();
   await page.getByText(/POSTCONDITION_AUDIT_VERIFIED/i).first().waitFor({ state: "visible" });
+  await page.locator("#ci-sabotage-audit").click();
+  await page.getByText(/CI_SABOTAGE_BLOCKED/i).first().waitFor({ state: "visible" });
 
   // Mobile layout check
   await page.setViewportSize({ width: 390, height: 844 });
