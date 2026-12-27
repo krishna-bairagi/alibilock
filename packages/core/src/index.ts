@@ -10,3 +10,4 @@ export * from "./sarif.ts";
 export * from "./otlp-github.ts";
 export * from "./postcondition.ts";
 export * from "./ci-sabotage.ts";
+export * from "./tool-middleware.ts";

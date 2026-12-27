@@ -29,6 +29,6 @@ describe("AlibiLock v1.0.0 GA — Public SemVer API Contract & CLI Version", () 
     } finally {
       console.log = origLog;
     }
-    expect(logs.join("\n").trim()).toBe("1.0.0");
+    expect(logs.join("\n").trim()).toMatch(/^1\.\d+\.\d+$/);
   });
 });

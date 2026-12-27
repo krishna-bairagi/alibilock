@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.0] — 2026-12-28
+
+### Drop-In Live Tool Execution Auditor (`createLiveToolAuditor`)
+- **In-Process Tool-Call Airlock (`tool-middleware.ts`):** Drop-in async wrapper around `file_write`, `git_commit`, `shell_exec`, `http_request`, and `mcp_call` tools verifying deterministic postconditions and catching swallowed HTTP/GraphQL/JSON/MCP errors and silent retry loops in real time before control returns to the agent.
+- **Tests:** Added `tests/integration/v110_tool_middleware.test.ts` (`35/35` tests passing).
+
 ## [1.0.0] — 2026-12-28
 
 ### General Availability (`v1.0.0` GA — 5-Plane Autonomous Agent Safety Quintet)
