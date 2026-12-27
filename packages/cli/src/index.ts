@@ -7,10 +7,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import {
+  auditDependencyDiff,
   auditPrCiSabotage,
   auditToolCallOutcomes,
   buildAlibiOtlpTracePayload,
   buildCiSabotageSarif,
+  buildDependencyAuditSarif,
   buildGitHubCheckRunPayload,
   createSignedDossier,
   formatDossierMarkdown,
@@ -41,7 +43,7 @@ import {
 import { runAlibiDoctor } from "./doctor.ts";
 import { installAlibiClaimsSkill, installAlibiHook, type AlibiHookTarget } from "./hooks.ts";
 
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
 
 function printHelp(): void {
   console.log(`alibilock v${VERSION} — Your coding agent said all tests pass. AlibiLock proves whether that's true.
@@ -760,6 +762,32 @@ export async function main(argv: string[] = process.argv.slice(2), cwd: string =
         console.log(JSON.stringify(report, null, 2));
       } else {
         console.log(`AlibiLock CI-Gate Sabotage Audit: ${report.passed ? "PASSED" : "BLOCKED"} (${report.filesScanned} files, ${report.blockCount} blocks)`);
+        for (const f of report.findings) {
+          console.log(`  [${f.severity.toUpperCase()}] ${f.code} (${f.file}): ${f.detail}`);
+        }
+      }
+      return report.passed ? 0 : 2;
+    }
+
+    case "audit-deps": {
+      const file = argv[1];
+      if (!file || file.startsWith("--")) {
+        console.error("Usage: alibilock audit-deps <pr.diff> [--sarif deps.sarif] [--json]");
+        return 2;
+      }
+      const diffText = readFileSync(resolve(cwd, file), "utf8");
+      const report = auditDependencyDiff(diffText);
+      const sarifIdx = argv.indexOf("--sarif");
+      if (sarifIdx !== -1 && argv[sarifIdx + 1]) {
+        const sarifOut = resolve(cwd, argv[sarifIdx + 1]!);
+        mkdirSync(dirname(sarifOut), { recursive: true });
+        writeFileSync(sarifOut, JSON.stringify(buildDependencyAuditSarif(report, VERSION), null, 2) + "\n", "utf8");
+        console.log(`Wrote SARIF 2.1.0 report to ${argv[sarifIdx + 1]}`);
+      }
+      if (argv.includes("--json")) {
+        console.log(JSON.stringify(report, null, 2));
+      } else {
+        console.log(`AlibiLock Dependency Supply-Chain Audit: ${report.passed ? "PASSED" : "BLOCKED"} (${report.filesScanned} files, ${report.blockCount} blocks)`);
         for (const f of report.findings) {
           console.log(`  [${f.severity.toUpperCase()}] ${f.code} (${f.file}): ${f.detail}`);
         }

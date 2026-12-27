@@ -11,3 +11,4 @@ export * from "./otlp-github.ts";
 export * from "./postcondition.ts";
 export * from "./ci-sabotage.ts";
 export * from "./tool-middleware.ts";
+export * from "./dep-audit.ts";

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.0] — 2026-12-28
+
+### Deterministic Dependency & Lifecycle-Script Supply-Chain Diff Auditor
+- **Supply-Chain Diff Auditor (`dep-audit.ts`):** Added `auditDependencyDiff()` + `buildDependencyAuditSarif()` + `alibilock audit-deps <pr.diff> --sarif <out>` catching floating/wildcard versions, remote tarball/git URLs, newly added `preinstall`/`postinstall`/`prepare` lifecycle hooks, and lockfile deletions at 100% recall / 0% FPR.
+- **Tests:** Added `tests/integration/v130_dep_audit.test.ts` (`37/37` tests passing).
+
 ## [1.2.0] — 2026-12-28
 
 ### Red-Team Hardening of `createLiveToolAuditor` (Claude Opus Audit — P0-AL1, P1-AL2..AL4)
