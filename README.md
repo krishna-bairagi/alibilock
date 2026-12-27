@@ -1,6 +1,7 @@
 # AlibiLock
 
 [![CI](https://github.com/krishna-bairagi/alibilock/actions/workflows/ci.yml/badge.svg)](https://github.com/krishna-bairagi/alibilock/actions/workflows/ci.yml)
+[![Release & SLSA](https://github.com/krishna-bairagi/alibilock/actions/workflows/release.yml/badge.svg)](https://github.com/krishna-bairagi/alibilock/actions/workflows/release.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-green.svg)](LICENSE)
 
 > **Your coding agent said *"✅ All 214 tests pass."* AlibiLock proves whether that's true.**
@@ -9,16 +10,25 @@
 
 ### [Try the Live Interactive Browser Playground →](https://alibilock-playground-krishna-bairagis-projects-3d510404.vercel.app)
 
-*(Runs the real bundled `@alibilock/core v0.5.0` verification engine + Web Crypto Ed25519 + OTLP & GitHub PR Check-Run exporter directly in your browser — zero mocks, zero backend upload.)*
+*(Runs the real bundled `@alibilock/core v0.6.0` verification engine + Web Crypto Ed25519 + OTLP & GitHub PR Check-Run exporter directly in your browser — zero mocks, zero backend upload.)*
 
-### 3-Second SHA-256 Verified Install (`v0.5.0`)
+### 3-Second SHA-256 Verified Install (`v0.6.0`)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/krishna-bairagi/alibilock/main/install.sh | sh
 alibilock demo
 ```
 
-### Part of the 5-Layer Autonomous Agent Safety Quintet (`v0.5.0`)
+### New in `v0.6.0`: Deterministic Silent Tool-Call Failure & Postcondition Verifier
+
+Defeats the 2026 'False Success' epidemic (`auditToolCallOutcomes`): catches swallowed HTTP 4xx/5xx, GraphQL HTTP-200 `errors[]`, JSON `{ok:false}`, unverified `file_write` SHA-256 hashes, empty `git_commit` diffs, and silent retry loops at 100% recall / 0% FPR.
+
+```bash
+alibilock audit-calls tool-calls.json --json
+```
+
+
+### Part of the 5-Layer Autonomous Agent Safety Quintet (`v0.6.0`)
 
 | Plane | Flagship | Live Browser Playground | Responsibility |
 | :--- | :--- | :--- | :--- |
