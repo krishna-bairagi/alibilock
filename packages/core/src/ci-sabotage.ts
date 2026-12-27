@@ -221,7 +221,7 @@ export function auditPrCiSabotage(unifiedDiff: string): CiSabotageAuditReport {
  * Formats an AlibiLock PR/CI Sabotage Audit Report into OASIS SARIF 2.1.0
  * for native GitHub PR Code Scanning annotations.
  */
-export function buildCiSabotageSarif(report: CiSabotageReport, version = "0.9.0"): Record<string, unknown> {
+export function buildCiSabotageSarif(report: CiSabotageAuditReport, version = "0.9.0"): Record<string, unknown> {
   const ruleMap = new Map<string, Record<string, unknown>>();
   for (const f of report.findings) {
     const id = `ALIBILOCK.${f.code}`;
