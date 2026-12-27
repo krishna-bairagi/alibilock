@@ -32,7 +32,7 @@ describe("AlibiLock v0.9.0 — SARIF 2.1.0 Code Scanning Output for PR/CI Sabota
       };
       expect(sarif.version).toBe("2.1.0");
       expect(sarif.runs[0]!.tool.driver.name).toBe("AlibiLock");
-      expect(sarif.runs[0]!.results.some((r) => r.ruleId === "ALIBILOCK.CI_CONTINUE_ON_ERROR")).toBe(true);
+      expect(sarif.runs[0]!.results.some((r) => r.ruleId === "ALIBILOCK.CI_CONTINUE_ON_ERROR_ADDED")).toBe(true);
       expect(sarif.runs[0]!.results[0]!.locations[0]!.physicalLocation.artifactLocation.uri).toBe(".github/workflows/ci.yml");
 
       const code = await cliMain(["audit-ci", diffPath, "--sarif", sarifPath]);
