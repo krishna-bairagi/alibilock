@@ -5,6 +5,8 @@ import {
   verifySignedDossier,
   generateEd25519KeyPair,
   formatDossierMarkdown,
+  buildAlibiOtlpTracePayload,
+  buildGitHubCheckRunPayload,
   type VerificationReport,
   type SignedEvidenceDossier,
 } from "@alibilock/core";
@@ -241,6 +243,20 @@ button("markdown").onclick = () => {
       formatDossierMarkdown(dossier.report, dossier.reportSha256),
       "text/markdown"
     );
+};
+button("otlp-check").onclick = async () => {
+  if (!report) return;
+  try {
+    const otlp = await buildAlibiOtlpTracePayload(report, { serviceName: "alibilock-playground" });
+    const checkRun = buildGitHubCheckRunPayload(dossier ?? report, { headSha: "0".repeat(40) });
+    const spanCount = otlp.resourceSpans[0]?.scopeSpans[0]?.spans.length ?? 0;
+    labMessage(
+      `OTLP_AND_PR_CHECK_READY · spans=${spanCount} · GitHub Check conclusion=${checkRun.conclusion} · annotations=${checkRun.output.annotations.length}`,
+      checkRun.conclusion === "failure" ? "rose" : "green"
+    );
+  } catch (e) {
+    labMessage("OTLP / PR Check export failed: " + String(e), "rose");
+  }
 };
 
 document.addEventListener("keydown", (e) => {

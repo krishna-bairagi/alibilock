@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.5.0] - 2026-12-28
+
+### Added
+- **Live Browser OTLP Trace & GitHub PR Check-Run Exporter (`Export OTLP & PR Check (v0.5)`):** Executes `buildAlibiOtlpTracePayload` and `buildGitHubCheckRunPayload` live inside the playground Signature Lab.
+- **Real Headless Chrome Playwright Playground CI E2E & SHA-256 Verified 1-Command Installer (`install.sh`).**
+
+## [0.4.0] - 2026-12-27
+
+### Added
+- **OpenTelemetry OTLP/HTTP JSON Trace Exporter & GitHub PR Sticky-Comment / Check-Run Reporter (`packages/core/src/otlp-github.ts`).**
+
 ## [0.3.0] - 2026-12-27
 
 ### Added

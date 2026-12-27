@@ -40,6 +40,10 @@ try {
   await page.locator("#run").click();
   await page.getByText(/VERIFIED|PASS/i).first().waitFor({ state: "visible" });
 
+  // Exercise v0.5 OTLP & GitHub PR Check-Run exporter
+  await page.locator("#otlp-check").click();
+  await page.getByText(/OTLP_AND_PR_CHECK_READY/i).first().waitFor({ state: "visible" });
+
   // Mobile layout check
   await page.setViewportSize({ width: 390, height: 844 });
   assert.deepEqual(errors, [], `Browser errors detected: ${errors.join("; ")}`);
