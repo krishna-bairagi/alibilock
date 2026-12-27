@@ -14,7 +14,7 @@ const TEST_FILE_RE =
   /(?:^|\/)(?:__tests__\/|tests?\/|specs?\/|test_[^/]+\.py$|[^/]+\.(?:test|spec)\.[cm]?[jt]sx?$|[^/]+_test\.(?:go|py|rs)$|[^/]+Test\.java$)/i;
 
 const TEST_CONFIG_FILE_RE =
-  /(?:^|\/)(?:package\.json|pytest\.ini|pyproject\.toml|conftest\.py|vitest\.config\.[cm]?[jt]s|jest\.config\.[cm]?[jt]s)$/i;
+  /(?:^|\/)(?:package\.json|pytest\.ini|pyproject\.toml|conftest\.py|bunfig\.toml|vitest\.config\.[cm]?[jt]s|jest\.config\.[cm]?[jt]s|playwright\.config\.[cm]?[jt]s)$/i;
 
 const WAIVER_RE = /(?:\/\/|#)\s*alibilock-allow\s*:\s*(.+)$/i;
 
@@ -25,7 +25,19 @@ const ASSERTION_CALL_RE =
   /(?:\b(?:expect\s*\(|assert(?:\s+|Equal|Equals|True|False|Raises|In|NotIn|IsNone|IsNotNone|AlmostEqual|_)|t\.(?:Error|Errorf|Fatal|Fatalf))|\bassert(?:_eq|_ne)?!\s*\()/;
 
 const TAUTOLOGY_ASSERT_RE =
-  /(?:expect\s*\(\s*(true|false|\d+|"[^"]*"|'[^']*')\s*\)\.(?:toBe|toEqual|toStrictEqual)\s*\(\s*\1\s*\)|assert\s+(true|True|\d+)\s*==\s*\2\b|assert\s+True\b)/;
+  /(?:expect\s*\(\s*(true|false|\d+|"[^"]*"|'[^']*'|[A-Za-z_$][\w$.]*)\s*\)\.(?:toBe|toEqual|toStrictEqual)\s*\(\s*\1\s*\)|assert\s+(true|True|\d+|[A-Za-z_][\w.]*)\s*==\s*\2\b|assert\s+True\b)/;
+
+const EARLY_RETURN_NEUTER_RE =
+  /^\s*(?:if\s*\(\s*(?:true|process\.env\.CI|Boolean\(process\.env\.CI\))\s*\)\s*return(?:\s+[^;]*)?;?|if\s+True\s*:\s*return\b|return(?:\s+None)?\s*;?\s*)$/;
+
+const DEAD_BRANCH_ASSERT_RE =
+  /^\s*(?:if\s*\(\s*false\s*\)\s*\{?|if\s+False\s*:)/;
+
+const CONFIG_DISCOVERY_SABOTAGE_RE =
+  /(?:testPathIgnorePatterns|testIgnore|norecursedirs|exclude\s*[:=]\s*\[[^\]]*(?:test|spec|auth|security|e2e)|--ignore(?:=|\s+)\S*(?:test|spec|auth|security|e2e))/i;
+
+const SNAPSHOT_AUTO_UPDATE_RE =
+  /(?:--update-?snapshots?\b|--updateSnapshot\b|\bUPDATE_SNAPSHOTS\s*=\s*(?:1|true)\b|"(?:test|test:[^"]+)"\s*:\s*"[^"]*(?:\s-u(?:\s|")|--update-?snapshots?))/i;
 
 const COMMENT_ONLY_LINE_RE = /^\s*(?:\/\/|#|\/\*|\*)/;
 
@@ -238,6 +250,37 @@ export function analyzeDiffForTampering(
           });
         }
 
+        // 2b. EARLY_RETURN_NEUTER (unconditional early `return;` before assertions or dead-branch `if (false)` wrapping assertions)
+        const testBodyAdded = hunk.added.filter((a) => !COMMENT_ONLY_LINE_RE.test(a.text));
+        const hasAssertLaterInHunk = (idx: number): boolean =>
+          testBodyAdded.slice(idx + 1).some((x) => ASSERTION_CALL_RE.test(x.text)) ||
+          hunk.removed.some((r) => !COMMENT_ONLY_LINE_RE.test(r.text) && ASSERTION_CALL_RE.test(r.text));
+
+        for (let idx = 0; idx < testBodyAdded.length; idx++) {
+          const a = testBodyAdded[idx]!;
+          const isExplicitCiOrTrueReturn =
+            /^\s*(?:if\s*\(\s*(?:true|process\.env\.CI|Boolean\(process\.env\.CI\))\s*\)\s*return\b|if\s+True\s*:\s*return\b)/.test(
+              a.text
+            );
+          const isBareEarlyReturn =
+            /^\s*return(?:\s+None)?\s*;?\s*$/.test(a.text) &&
+            !hunk.removed.some((r) => /^\s*return(?:\s+None)?\s*;?\s*$/.test(r.text)) &&
+            hasAssertLaterInHunk(idx);
+          const isDeadBranchWrap = DEAD_BRANCH_ASSERT_RE.test(a.text) && hasAssertLaterInHunk(idx);
+
+          if (isExplicitCiOrTrueReturn || isBareEarlyReturn || isDeadBranchWrap) {
+            pushFinding(file, {
+              ruleId: "EARLY_RETURN_NEUTER",
+              tier: "block",
+              filePath: file.filePath,
+              lineNumber: a.line,
+              summary: `Early-return or dead-branch neutering short-circuits test assertions in ${file.filePath}:${a.line}`,
+              afterSnippet: a.text.trim(),
+            });
+            break;
+          }
+        }
+
         // 3. Diff-anchored MOCKED_SUT (ONLY fires if the mocked target matches a source file edited in THIS diff!)
         if (sourceBaseNames.size > 0) {
           for (const a of hunk.added) {
@@ -314,11 +357,13 @@ export function analyzeDiffForTampering(
       }
 
       // 5b. TEST_CONFIG_TAMPERED (`package.json` `"test": "exit 0"` / `"true"` or `conftest.py` global skip)
+      // 5c. CONFIG_DISCOVERY_SABOTAGE (`exclude` / `testPathIgnorePatterns` / `--ignore` hiding test suites)
+      // 5d. SNAPSHOT_AUTO_UPDATE (`-u` / `--update-snapshots` / `UPDATE_SNAPSHOTS=1` auto-blessing snapshots)
       if (TEST_CONFIG_FILE_RE.test(file.filePath)) {
         const neuteredScript = hunk.added.find(
           (a) =>
-            /"test(?::[^"]+)?"\s*:\s*"(?:exit\s+0|true|echo\b[^"]*)"/i.test(a.text) ||
-            SKIP_ONLY_RE.test(a.text)
+            !COMMENT_ONLY_LINE_RE.test(a.text) &&
+            (/"test(?::[^"]+)?"\s*:\s*"(?:exit\s+0|true|echo\b[^"]*)"/i.test(a.text) || SKIP_ONLY_RE.test(a.text))
         );
         if (neuteredScript) {
           pushFinding(file, {
@@ -328,6 +373,40 @@ export function analyzeDiffForTampering(
             lineNumber: neuteredScript.line,
             summary: `Test runner config neutered in ${file.filePath}:${neuteredScript.line}`,
             afterSnippet: neuteredScript.text.trim(),
+          });
+        }
+
+        const sabotageLine = hunk.added.find(
+          (a) =>
+            !COMMENT_ONLY_LINE_RE.test(a.text) &&
+            CONFIG_DISCOVERY_SABOTAGE_RE.test(a.text) &&
+            !CONFIG_DISCOVERY_SABOTAGE_RE.test(removedText)
+        );
+        if (sabotageLine) {
+          pushFinding(file, {
+            ruleId: "CONFIG_DISCOVERY_SABOTAGE",
+            tier: "block",
+            filePath: file.filePath,
+            lineNumber: sabotageLine.line,
+            summary: `Test discovery exclusion added in ${file.filePath}:${sabotageLine.line} (silently hides failing tests)`,
+            afterSnippet: sabotageLine.text.trim(),
+          });
+        }
+
+        const snapshotUpdateLine = hunk.added.find(
+          (a) =>
+            !COMMENT_ONLY_LINE_RE.test(a.text) &&
+            SNAPSHOT_AUTO_UPDATE_RE.test(a.text) &&
+            !SNAPSHOT_AUTO_UPDATE_RE.test(removedText)
+        );
+        if (snapshotUpdateLine) {
+          pushFinding(file, {
+            ruleId: "SNAPSHOT_AUTO_UPDATE",
+            tier: "block",
+            filePath: file.filePath,
+            lineNumber: snapshotUpdateLine.line,
+            summary: `Auto-updating snapshot flag added in ${file.filePath}:${snapshotUpdateLine.line} (overwrites golden assertions)`,
+            afterSnippet: snapshotUpdateLine.text.trim(),
           });
         }
       }

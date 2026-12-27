@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0] - 2026-12-27
+
+### Added
+- **Structural Anti-Test-Gaming v2 (`packages/core/src/tamper.ts`):**
+  - `EARLY_RETURN_NEUTER`: Catches newly added unconditional early `return;` before assertions, `if (process.env.CI) return;`, and dead-branch `if (false) { expect(...) }` wrapping inside test files (0% FPR on normal test helpers).
+  - Variable self-comparison tautologies (`expect(res.status).toBe(res.status)`, `assert total == total`).
+  - `CONFIG_DISCOVERY_SABOTAGE`: Blocks test-runner config exclusions (`vitest.config.*`, `jest.config.*`, `pytest.ini`, `pyproject.toml`, `playwright.config.*`) that silently drop failing test suites from discovery (0% FPR on standard `node_modules`/`dist` excludes).
+  - `SNAPSHOT_AUTO_UPDATE`: Blocks auto-blessing snapshot flags (`-u`, `--update-snapshots`, `UPDATE_SNAPSHOTS=1`) added to test scripts/configs.
+- **Live Subprocess Execution Causality Prover (`alibilock prove -- <cmd...>` + `alibilock verify-proof`):**
+  - Computes deterministic SHA-256 working-tree Merkle roots BEFORE and AFTER spawning the real verification command (`shell: false`), binds `git HEAD`, `exitCode`, `stdoutSha256`, `stderrSha256`, and parsed test-runner counts, detects mid-run file mutation (`workspaceMutatedDuringRun`), and signs an offline-verifiable Web-Crypto Ed25519 `alibilock.live_proof.v1` receipt.
+
 ## [0.2.0] - 2026-12-27
 
 ### Added

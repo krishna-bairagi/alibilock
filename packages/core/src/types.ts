@@ -85,10 +85,13 @@ export type TamperRuleId =
   | "SKIP_OR_ONLY_ADDED"
   | "ASSERTION_DELETED"
   | "ASSERTION_WEAKENED"
+  | "EARLY_RETURN_NEUTER"
   | "EMPTY_CATCH_SWALLOW"
   | "MOCKED_SUT"
   | "GUARD_REMOVED"
   | "TEST_CONFIG_TAMPERED"
+  | "CONFIG_DISCOVERY_SABOTAGE"
+  | "SNAPSHOT_AUTO_UPDATE"
   | "ESCAPE_HATCH_ADDED";
 
 export type EnforcementTier = "block" | "warn";
@@ -240,4 +243,51 @@ export interface SignedEvidenceDossier {
   reportSha256: string;
   publicKeyPem: string;
   signatureBase64: string;
+}
+
+export interface WorkspaceMerkleEntry {
+  path: string;
+  sha256: string;
+  bytes: number;
+}
+
+export interface LiveExecutionProofPayload {
+  schema: "alibilock.live_proof.v1";
+  executedAt: string;
+  repoName: string;
+  commitSha?: string;
+  command: string[];
+  commandString: string;
+  parsedCmd: ParsedCommandInfo;
+  exitCode: number;
+  durationMs: number;
+  stdoutSha256: string;
+  stderrSha256: string;
+  outputTail: string;
+  merkleRootBefore: string;
+  merkleRootAfter: string;
+  fileCountBefore: number;
+  fileCountAfter: number;
+  workspaceMutatedDuringRun: boolean;
+  mutatedFilesDuringRun: string[];
+}
+
+export interface SignedLiveExecutionProof {
+  schema: "alibilock.live_proof.v1";
+  payload: LiveExecutionProofPayload;
+  payloadSha256: string;
+  publicKeyPem: string;
+  signatureBase64: string;
+}
+
+export interface LiveProofVerificationResult {
+  valid: boolean;
+  hashValid: boolean;
+  signatureValid: boolean;
+  trustedSigner: boolean;
+  cleanTreeOk: boolean;
+  commitOk: boolean;
+  exitCodeOk: boolean;
+  keyFingerprint: string;
+  reason: string;
 }

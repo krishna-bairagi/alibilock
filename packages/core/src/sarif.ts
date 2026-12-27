@@ -36,7 +36,7 @@ export interface SarifLog {
   }>;
 }
 
-export function formatSarifReport(report: VerificationReport, version = "0.2.0"): SarifLog {
+export function formatSarifReport(report: VerificationReport, version = "0.3.0"): SarifLog {
   const rulesMap = new Map<string, { id: string; desc: string; level: "error" | "warning" | "note" }>();
   const results: SarifLog["runs"][number]["results"] = [];
 

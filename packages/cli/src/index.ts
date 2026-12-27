@@ -12,11 +12,13 @@ import {
   formatSarifReport,
   generateEd25519KeyPair,
   parseTranscript,
+  verifyLiveExecutionProof,
   verifySession,
   verifyShroudKeyReceiptForAlibi,
   verifySignedDossier,
   type ShroudKeyReceiptInput,
   type SignedEvidenceDossier,
+  type SignedLiveExecutionProof,
 } from "@alibilock/core";
 import {
   AlibiStudioServer,
@@ -25,13 +27,14 @@ import {
   captureWorkspaceGitDiffDetailed,
   discoverLocalTranscripts,
   getGitCommitSha,
+  proveCommandExecution,
   recheckCommandInWorktree,
   resolveAlibiStateDir,
 } from "@alibilock/daemon";
 import { runAlibiDoctor } from "./doctor.ts";
 import { installAlibiClaimsSkill, installAlibiHook, type AlibiHookTarget } from "./hooks.ts";
 
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 
 function printHelp(): void {
   console.log(`alibilock v${VERSION} — Your coding agent said all tests pass. AlibiLock proves whether that's true.
@@ -44,6 +47,8 @@ COMMANDS:
   scan [dir] [--limit N]             Backfill & audit local Claude Code / Codex transcripts into Honesty Leaderboard
   watch [--dir D] [--studio]         Continuously watch local transcripts & stream live verdicts to SQLite/Studio
   check <transcript> [opts]          Verify transcript (--diff F | --git | --sarif | --shroudkey-receipt R)
+  prove [--out F] -- <cmd...>        Execute command with BEFORE/AFTER workspace Merkle roots & sign Ed25519 live proof
+  verify-proof <proof.json> [opts]   Verify Ed25519 live execution proof (--pubkey | --fingerprint | --expect-clean-tree)
   recheck -- <cmd...>                Re-run claimed test/build command inside an isolated git worktree
   doctor [--json]                    Run 7-point store, key, Stop-hook, transcript, git & ShroudKey diagnostics
   hook install <claude|codex|opencode>  Install Stop/SubagentStop verification hook (with loop-breaker)
@@ -557,6 +562,69 @@ export async function main(argv: string[] = process.argv.slice(2), cwd: string =
         }
       }
       return 0;
+    }
+
+    case "prove": {
+      const dashIdx = argv.indexOf("--");
+      const cmdArgs = dashIdx !== -1 ? argv.slice(dashIdx + 1) : argv.slice(1).filter((a) => !a.startsWith("--"));
+      if (cmdArgs.length === 0) {
+        console.error("Usage: alibilock prove [--out proof.json] -- <command...>");
+        return 2;
+      }
+      const preFlags = dashIdx !== -1 ? argv.slice(1, dashIdx) : argv.slice(1);
+      const outIdx = preFlags.indexOf("--out");
+      const outPath = outIdx !== -1 ? preFlags[outIdx + 1] : undefined;
+      const store = new EvidenceStore(resolveAlibiStateDir(cwd));
+      const keys = await store.getOrCreateSigningKeys();
+      store.close();
+      const proof = await proveCommandExecution(cwd, cmdArgs, keys);
+      const json = JSON.stringify(proof, null, 2) + "\n";
+      if (outPath) {
+        writeFileSync(resolve(cwd, outPath), json, "utf8");
+        console.log(
+          JSON.stringify(
+            {
+              out: outPath,
+              exitCode: proof.payload.exitCode,
+              merkleRootBefore: proof.payload.merkleRootBefore,
+              merkleRootAfter: proof.payload.merkleRootAfter,
+              workspaceMutatedDuringRun: proof.payload.workspaceMutatedDuringRun,
+              payloadSha256: proof.payloadSha256,
+            },
+            null,
+            2
+          )
+        );
+      } else {
+        console.log(json);
+      }
+      return proof.payload.exitCode === 0 ? 0 : 1;
+    }
+
+    case "verify-proof": {
+      const file = argv[1];
+      if (!file) {
+        console.error(
+          "Usage: alibilock verify-proof <proof.json> [--pubkey <pub.pem>] [--fingerprint <hex>] [--expect-commit <sha>] [--expect-clean-tree] [--require-zero-exit]"
+        );
+        return 2;
+      }
+      const proof = JSON.parse(readFileSync(resolve(cwd, file), "utf8")) as SignedLiveExecutionProof;
+      const pubIdx = argv.indexOf("--pubkey");
+      const fpIdx = argv.indexOf("--fingerprint");
+      const commitIdx = argv.indexOf("--expect-commit");
+      const expectedPublicKeyPem = pubIdx !== -1 && argv[pubIdx + 1] ? readFileSync(resolve(cwd, argv[pubIdx + 1]!), "utf8") : undefined;
+      const expectedKeyFingerprint = fpIdx !== -1 && argv[fpIdx + 1] ? argv[fpIdx + 1] : undefined;
+      const expectedCommitSha = commitIdx !== -1 && argv[commitIdx + 1] ? argv[commitIdx + 1] : undefined;
+      const ver = await verifyLiveExecutionProof(proof, {
+        expectedPublicKeyPem,
+        expectedKeyFingerprint,
+        expectedCommitSha,
+        requireCleanTree: argv.includes("--expect-clean-tree"),
+        requireZeroExit: argv.includes("--require-zero-exit"),
+      });
+      console.log(JSON.stringify(ver, null, 2));
+      return ver.valid ? 0 : 1;
     }
 
     case "verify": {

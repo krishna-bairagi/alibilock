@@ -55,8 +55,10 @@ alibilock hook install claude
 alibilock hook install codex
 alibilock hook install opencode
 
-# 4. Verify any transcript against a live git diff (or re-run commands inside an isolated git worktree)
+# 4. Verify any transcript against a live git diff, prove live command execution, or re-run in worktree
 alibilock check session.jsonl --git
+alibilock prove --out live-proof.json -- bun test
+alibilock verify-proof live-proof.json --pubkey ~/.alibilock/trusted.pub.pem --expect-clean-tree --require-zero-exit
 alibilock recheck -- bun test
 
 # 5. Launch the Local Live Web Studio (Claim Board, Timeline, Tamper Diff, Leaderboard, Live Verify)
@@ -70,7 +72,7 @@ alibilock ci-check dossier.json --pubkey ~/.alibilock/trusted.pub.pem --min-scor
 ### 1-Line Reusable GitHub Action (`action.yml`)
 
 ```yaml
-- uses: krishna-bairagi/alibilock@v0.1.0
+- uses: krishna-bairagi/alibilock@v0.3.0
   with:
     dossier: dossier.json
     pubkey: .github/alibilock-trusted.pub.pem
