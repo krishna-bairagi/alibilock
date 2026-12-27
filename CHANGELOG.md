@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0] — 2026-12-28
+
+### Unified OASIS SARIF 2.1.0 & GitHub PR Code Scanning
+- **CI Sabotage SARIF 2.1.0 (`buildCiSabotageSarif`):** Emits OASIS SARIF 2.1.0 (`ALIBILOCK.CI_*`) mapped to exact workflow/manifest file URIs via `alibilock audit-ci <pr.diff> --sarif <out>`.
+- **GitHub Action (`action.yml`):** Added `pr-diff` and `ci-sarif` inputs running isolated via `--no-env-file`.
+- **Tests:** Added `tests/integration/v090_sarif_audit.test.ts` (`33/33` tests passing).
+
 ## [0.8.0] — 2026-12-28
 
 ### Security Hardening (Claude Opus Red-Team Audit — P0-8 through P0-10 + P1s)

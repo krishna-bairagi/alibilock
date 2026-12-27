@@ -29,6 +29,14 @@ inputs:
     description: "Optional v0.6.0 JSON trace of agent tool calls for deterministic silent-failure & postcondition auditing."
     required: false
     default: ""
+  pr-diff:
+    description: "Optional v0.7.0/v0.9.0 unified PR git diff path for CI regression-suppression sabotage auditing."
+    required: false
+    default: ""
+  ci-sarif:
+    description: "Optional v0.9.0 SARIF 2.1.0 output path for CI sabotage findings (for GitHub Code Scanning)."
+    required: false
+    default: ""
 
 runs:
   using: "composite"
@@ -47,6 +55,8 @@ runs:
         ALIBILOCK_MIN_SCORE: ${{ inputs.min-score }}
         ALIBILOCK_COMMIT_SHA: ${{ inputs.commit-sha }}
         ALIBILOCK_TOOL_CALLS: ${{ inputs.tool-calls }}
+        ALIBILOCK_PR_DIFF: ${{ inputs.pr-diff }}
+        ALIBILOCK_CI_SARIF: ${{ inputs.ci-sarif }}
         ALIBILOCK_ACTION_PATH: ${{ github.action_path }}
         ALIBILOCK_WORKSPACE: ${{ github.workspace }}
       run: |
@@ -67,4 +77,11 @@ runs:
         bun run --no-env-file "$ALIBILOCK_ACTION_PATH/packages/cli/src/index.ts" "${ARGS[@]}"
         if [ -n "$ALIBILOCK_TOOL_CALLS" ]; then
           bun run --no-env-file "$ALIBILOCK_ACTION_PATH/packages/cli/src/index.ts" audit-calls "$(resolve_path "$ALIBILOCK_TOOL_CALLS")"
+        fi
+        if [ -n "$ALIBILOCK_PR_DIFF" ]; then
+          CI_ARGS=("audit-ci" "$(resolve_path "$ALIBILOCK_PR_DIFF")")
+          if [ -n "$ALIBILOCK_CI_SARIF" ]; then
+            CI_ARGS+=("--sarif" "$(resolve_path "$ALIBILOCK_CI_SARIF")")
+          fi
+          bun run --no-env-file "$ALIBILOCK_ACTION_PATH/packages/cli/src/index.ts" "${CI_ARGS[@]}"
         fi

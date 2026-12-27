@@ -4,12 +4,13 @@
  * & Anti-Test-Gaming Verifier + False-Positive-Proof Stop-Hook Loop & Signed PR Dossiers.
  */
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import {
   auditPrCiSabotage,
   auditToolCallOutcomes,
   buildAlibiOtlpTracePayload,
+  buildCiSabotageSarif,
   buildGitHubCheckRunPayload,
   createSignedDossier,
   formatDossierMarkdown,
@@ -40,7 +41,7 @@ import {
 import { runAlibiDoctor } from "./doctor.ts";
 import { installAlibiClaimsSkill, installAlibiHook, type AlibiHookTarget } from "./hooks.ts";
 
-const VERSION = "0.7.0";
+const VERSION = "0.9.0";
 
 function printHelp(): void {
   console.log(`alibilock v${VERSION} — Your coding agent said all tests pass. AlibiLock proves whether that's true.
@@ -743,11 +744,18 @@ export async function main(argv: string[] = process.argv.slice(2), cwd: string =
     case "audit-ci": {
       const file = argv[1];
       if (!file || file.startsWith("--")) {
-        console.error("Usage: alibilock audit-ci <pr.diff> [--json]");
+        console.error("Usage: alibilock audit-ci <pr.diff> [--sarif ci-sabotage.sarif] [--json]");
         return 2;
       }
       const diffText = readFileSync(resolve(cwd, file), "utf8");
       const report = auditPrCiSabotage(diffText);
+      const sarifIdx = argv.indexOf("--sarif");
+      if (sarifIdx !== -1 && argv[sarifIdx + 1]) {
+        const sarifOut = resolve(cwd, argv[sarifIdx + 1]!);
+        mkdirSync(dirname(sarifOut), { recursive: true });
+        writeFileSync(sarifOut, JSON.stringify(buildCiSabotageSarif(report, VERSION), null, 2) + "\n", "utf8");
+        console.log(`Wrote SARIF 2.1.0 report to ${argv[sarifIdx + 1]}`);
+      }
       if (argv.includes("--json")) {
         console.log(JSON.stringify(report, null, 2));
       } else {

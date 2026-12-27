@@ -216,3 +216,51 @@ export function auditPrCiSabotage(unifiedDiff: string): CiSabotageAuditReport {
     findings,
   };
 }
+
+/**
+ * Formats an AlibiLock PR/CI Sabotage Audit Report into OASIS SARIF 2.1.0
+ * for native GitHub PR Code Scanning annotations.
+ */
+export function buildCiSabotageSarif(report: CiSabotageReport, version = "0.9.0"): Record<string, unknown> {
+  const ruleMap = new Map<string, Record<string, unknown>>();
+  for (const f of report.findings) {
+    const id = `ALIBILOCK.${f.code}`;
+    if (!ruleMap.has(id)) {
+      ruleMap.set(id, {
+        id,
+        shortDescription: { text: `AlibiLock CI regression-suppression rule: ${f.code}` },
+        defaultConfiguration: { level: f.severity === "block" ? "error" : "warning" },
+      });
+    }
+  }
+  return {
+    $schema: "https://json.schemastore.org/sarif-2.1.0.json",
+    version: "2.1.0",
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: "AlibiLock",
+            version,
+            informationUri: "https://github.com/krishna-bairagi/alibilock",
+            rules: Array.from(ruleMap.values()),
+          },
+        },
+        results: report.findings.map((f) => ({
+          ruleId: `ALIBILOCK.${f.code}`,
+          level: f.severity === "block" ? "error" : "warning",
+          message: { text: `${f.detail} (${f.line})` },
+          locations: [
+            {
+              physicalLocation: {
+                artifactLocation: { uri: f.file || "pr.diff" },
+                region: { startLine: 1 },
+              },
+            },
+          ],
+          properties: { code: f.code, snippet: f.line },
+        })),
+      },
+    ],
+  };
+}
