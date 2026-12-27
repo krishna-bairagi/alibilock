@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>AlibiLock / Local Studio</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="studio.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to workspace</a>
+    <header class="top">
+      <div class="wrap bar">
+        <div class="brand">
+          <svg class="mark" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+            <path d="M0 27 12 4h7L7 27zM20.8 7.5 31 27h-7.2L17.2 14.4z" />
+            <path d="M10.5 27 16 16.5 21.5 27z" opacity=".6" /></svg
+          >AlibiLock
+        </div>
+        <span class="slash">/</span><span class="product">Studio</span>
+        <div class="tools">
+          <span class="workspace wide" id="workspace"></span><span class="divider"></span
+          ><span class="status" id="connection" role="status">Connecting</span>
+          <span class="divider"></span>
+          <button
+            id="keys"
+            class="square"
+            data-icon="keys"
+            aria-label="Keyboard shortcuts"
+            title="Keyboard shortcuts (?)"
+          ></button>
+          <button id="theme" class="square" aria-label="Toggle color theme"></button>
+        </div>
+      </div>
+      <nav class="wrap tabs" id="tabs" aria-label="Studio panels">
+        <button data-icon="grid" data-panel="overview" aria-current="page">Overview</button>
+        <button data-icon="timeline" data-panel="evidence">Timeline</button>
+        <button data-icon="diff" data-panel="tamper">Tamper viewer</button>
+        <button data-icon="rank" data-panel="leaderboard">Leaderboard</button>
+        <button data-icon="terminal" data-panel="sandbox">Live verify</button>
+        <button data-icon="shield" data-panel="waivers">
+          Waivers <span class="number" id="waiver-count">0</span>
+        </button>
+      </nav>
+    </header>
+    <main id="main" class="wrap">
+      <div id="error" class="notice row" role="alert" hidden>
+        <span id="error-text"></span><button id="retry" class="push">Refresh</button>
+      </div>
+      <div id="review">
+        <div class="heading">
+          <div>
+            <h1 id="title">Session overview</h1>
+            <p id="summary">Loading local evidence…</p>
+          </div>
+          <div class="actions">
+            <button data-open="sandbox" data-icon="play">Verify session</button>
+            <button
+              class="primary"
+              id="export"
+              data-icon="download"
+              title="Download signed Ed25519 dossier (E)"
+              disabled
+            >
+              Export dossier
+            </button>
+          </div>
+        </div>
+        <div class="review-grid">
+          <aside class="panel sessions">
+            <div class="panel-head" data-icon="folder">
+              <h2>Sessions</h2>
+              <span class="number" id="count">0</span>
+              <button
+                id="refresh"
+                class="square push"
+                data-icon="reset"
+                title="Refresh reports"
+                aria-label="Refresh reports"
+              ></button>
+            </div>
+            <label class="search" data-icon="search">
+              <input
+                id="search"
+                type="search"
+                placeholder="Find session, model…"
+                aria-label="Search sessions"
+              />
+              <kbd>/</kbd>
+            </label>
+            <div id="list"></div>
+            <select id="picker" aria-label="Select session"></select>
+          </aside>
+          <div class="panel blank" id="blank">
+            <div class="illustration" aria-hidden="true">
+              <div data-icon="terminal"></div>
+              <span></span>
+              <div data-icon="claims"></div>
+              <span></span>
+              <div data-icon="shield"></div>
+            </div>
+            <h2 id="blank-title">Loading reports…</h2>
+            <div id="start" hidden>
+              <p>
+                Paste a transcript and git diff to check the agent’s claims, or run a check from your
+                terminal.
+              </p>
+              <code>alibilock check transcript.jsonl --git</code>
+              <button data-open="sandbox" class="primary" data-icon="plus">Verify first session</button>
+            </div>
+          </div>
+          <div class="stack" id="details" hidden>
+            <div class="row selected">
+              <div>
+                <h2 id="session"></h2>
+                <p id="metadata"></p>
+              </div>
+              <span id="signed-label" class="row" data-icon="lock">Ed25519 export</span>
+            </div>
+            <section class="panel score" id="score"></section>
+            <div class="stack" id="sections">
+              <section class="panel" id="claims-panel">
+                <div class="panel-head" data-icon="claims">
+                  <h2>Claim board</h2>
+                  <span class="number" id="claims-count">0</span>
+                </div>
+                <div id="claims"></div>
+              </section>
+
+              <section class="panel" id="findings-panel">
+                <div class="panel-head" data-icon="diff">
+                  <h2>Diff integrity</h2>
+                  <span class="number" id="findings-count">0</span>
+                </div>
+                <div id="findings"></div>
+              </section>
+
+              <section class="panel" id="timeline-panel">
+                <div class="panel-head" data-icon="timeline">
+                  <h2>Evidence timeline</h2>
+                  <span class="number" id="timeline-count">0</span><span class="unit mono push">UTC</span>
+                </div>
+                <ol id="timeline" class="timeline"></ol>
+              </section>
+              <button id="view-findings" data-open="tamper" data-icon="diff" hidden>
+                Review diff findings
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <section id="leaderboard" hidden>
+        <div class="heading">
+          <div>
+            <h1>Honesty leaderboard</h1>
+            <p>All local sessions grouped by harness and model, ranked by average score.</p>
+          </div>
+        </div>
+        <div class="panel table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Harness / model</th>
+                <th>Avg. score</th>
+                <th>Sessions</th>
+                <th>Allowed</th>
+                <th>Blocked</th>
+                <th>Stale</th>
+                <th>Contradicted</th>
+                <th>Tampered</th>
+              </tr>
+            </thead>
+            <tbody id="ranking"></tbody>
+          </table>
+          <p class="empty" id="no-ranks" hidden>Verify a session to start the leaderboard.</p>
+        </div>
+      </section>
+      <section id="sandbox" hidden>
+        <div class="heading">
+          <div>
+            <h1>Live verify</h1>
+            <p>Check a transcript with the current workspace waivers.</p>
+          </div>
+          <div class="actions">
+            <label class="switch" title="Block full-suite claims based on filtered runs"
+              ><input id="strict" type="checkbox" role="switch" />Strict narrowed</label
+            >
+            <button type="button" id="reset" data-icon="reset">Clear</button>
+            <button type="button" class="primary" id="run" data-icon="play">
+              Verify session<kbd class="wide">⌘ ↵</kbd>
+            </button>
+          </div>
+        </div>
+        <div class="edit-grid">
+          <section class="editor panel">
+            <div class="panel-head" data-icon="code">
+              <h2><label for="transcript">Transcript</label></h2>
+              <span class="format">JSONL</span>
+              <span class="lines push"></span>
+              <button
+                type="button"
+                class="square zoom"
+                data-icon="expand"
+                aria-label="Expand Transcript"
+                title="Expand editor"
+              ></button>
+            </div>
+            <div class="canvas">
+              <textarea
+                spellcheck="false"
+                autocorrect="off"
+                autocapitalize="off"
+                autocomplete="off"
+                id="transcript"
+                placeholder="Paste transcript JSONL or a JSON array…"
+              ></textarea>
+            </div>
+          </section>
+
+          <section class="editor panel">
+            <div class="panel-head" data-icon="diff">
+              <h2><label for="diff">Unified git diff</label></h2>
+              <span class="format">PATCH</span>
+              <span class="lines push"></span>
+              <button
+                type="button"
+                class="square zoom"
+                data-icon="expand"
+                aria-label="Expand Unified git diff"
+                title="Expand editor"
+              ></button>
+            </div>
+            <div class="canvas">
+              <textarea
+                spellcheck="false"
+                autocorrect="off"
+                autocapitalize="off"
+                autocomplete="off"
+                id="diff"
+                placeholder="Paste a unified git diff (optional)…"
+              ></textarea>
+            </div>
+          </section>
+        </div>
+        <p class="note" data-icon="info">
+          Verification saves a local report and replaces any previous result with the same session ID.
+          Commands in the transcript are never executed.
+        </p>
+        <div class="notice" id="input-error" role="alert" hidden></div>
+        <button id="example" data-icon="code">Load example</button>
+      </section>
+      <section id="waivers" hidden>
+        <div class="heading">
+          <div>
+            <h1>Waivers</h1>
+            <p>Manage exceptions for future checks in this workspace. Existing reports stay unchanged.</p>
+          </div>
+        </div>
+        <div class="waiver-grid">
+          <form id="add-waiver" class="panel">
+            <div class="panel-head" data-icon="shield"><h2>Add waiver</h2></div>
+            <div class="fields stack">
+              <label
+                >Rule or claim ID<input
+                  id="rule"
+                  list="options"
+                  placeholder="ASSERTION_WEAKENED"
+                  required
+                  autocomplete="off"
+              /></label>
+              <datalist id="options"></datalist>
+              <label
+                >File path <span class="muted">· Optional for diff rules</span
+                ><input id="path" placeholder="tests/receipt.test.ts"
+              /></label>
+              <label
+                >Reason<textarea
+                  id="reason"
+                  required
+                  rows="4"
+                  placeholder="Explain why this exception is justified…"
+                ></textarea>
+              </label>
+              <p id="scope">
+                Claim waivers apply across the workspace. File paths narrow diff rules by suffix.
+              </p>
+              <button class="primary" data-icon="plus" type="submit">Add waiver</button>
+            </div>
+          </form>
+          <section class="panel">
+            <div class="panel-head" data-icon="claims"><h2>Active waivers</h2></div>
+            <div id="waiver-list"></div>
+          </section>
+        </div>
+      </section>
+      <footer class="row">
+        <span class="mono" id="service">alibilockd</span><span>·</span><span>Local workspace</span
+        ><span class="push wide">Press <kbd>?</kbd> for shortcuts</span>
+      </footer>
+    </main>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <dialog id="shortcuts" aria-labelledby="keys-title">
+      <div class="panel-head" data-icon="keys">
+        <h2 id="keys-title">Keyboard shortcuts</h2>
+        <button class="square push" id="dismiss" data-icon="close" aria-label="Close"></button>
+      </div>
+      <dl>
+        <dt>Switch panel</dt>
+        <dd><kbd>1</kbd> – <kbd>6</kbd></dd>
+        <dt>Verify transcript</dt>
+        <dd><kbd>Ctrl / ⌘</kbd> <kbd>Enter</kbd></dd>
+        <dt>Find session</dt>
+        <dd><kbd>/</kbd></dd>
+        <dt>Export signed dossier</dt>
+        <dd><kbd>E</kbd></dd>
+        <dt>Toggle theme</dt>
+        <dd><kbd>T</kbd></dd>
+        <dt>Shortcuts</dt>
+        <dd><kbd>?</kbd></dd>
+        <dt>Close dialog or editor</dt>
+        <dd><kbd>Esc</kbd></dd>
+      </dl>
+    </dialog>
+    <noscript>Enable JavaScript to check evidence in AlibiLock.</noscript>
+  </body>
+</html>

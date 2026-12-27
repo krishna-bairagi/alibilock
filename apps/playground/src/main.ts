@@ -1,0 +1,257 @@
+import {
+  parseTranscript,
+  verifySession,
+  createSignedDossier,
+  verifySignedDossier,
+  generateEd25519KeyPair,
+  formatDossierMarkdown,
+  type VerificationReport,
+  type SignedEvidenceDossier,
+} from "@alibilock/core";
+import {
+  el,
+  icon,
+  initShell,
+  ignoreKey,
+  download,
+  renderScore,
+  renderClaims,
+  renderTimeline,
+  renderFindings,
+  validateTranscript,
+} from "../../studio/evidence.js";
+import "../../studio/base.css";
+import { scenarios, cleanDiff, unwaivedDiff } from "./scenarios.ts";
+
+const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const button = (id: string) => get<HTMLButtonElement>(id);
+const transcript = get<HTMLTextAreaElement>("transcript");
+const diff = get<HTMLTextAreaElement>("diff");
+const strict = get<HTMLInputElement>("strict");
+const status = get("lab-status");
+let active = 0;
+let report: VerificationReport | undefined;
+let dossier: SignedEvidenceDossier | undefined;
+let originalSignature = "";
+let signerPublicKey = "";
+let revision = 0;
+let timer: ReturnType<typeof setTimeout>;
+
+initShell();
+
+function labMessage(message: string, tone = "") {
+  status.className = "lab-status " + tone;
+  status.textContent = message;
+}
+
+function updateLab() {
+  const changed = dossier && originalSignature !== dossier.signatureBase64;
+  button("sign").disabled = !report;
+  button("flip").disabled = !dossier;
+  button("verify").disabled = !dossier;
+  button("json").disabled = !!changed;
+  get("signed").hidden = !dossier;
+  get("hash").textContent = dossier?.reportSha256 ?? "";
+  get("signature").textContent = dossier?.signatureBase64 ?? "";
+  get("signature").classList.toggle("rose", !!changed);
+  button("flip").replaceChildren(icon("flip"), changed ? "Restore byte" : "Flip 1 byte");
+}
+
+function invalidate() {
+  revision++;
+  report = undefined;
+  dossier = undefined;
+  originalSignature = "";
+  signerPublicKey = "";
+  updateLab();
+  labMessage("Waiting for a signature.");
+}
+
+function analyze() {
+  clearTimeout(timer);
+  invalidate();
+  const error = get("error");
+  const control = get("control");
+  error.hidden = true;
+  control.hidden = true;
+  get("results").hidden = true;
+  try {
+    validateTranscript(transcript.value);
+    const session = parseTranscript(transcript.value);
+    if (!session.events.length)
+      throw new Error("No recognized transcript events. Check the event names or reset this scenario.");
+    const options = { strictNarrowed: strict.checked, allowInlineWaivers: active === 5 };
+    const next = verifySession(session, diff.value, options);
+    if (diff.value.trim() && !next.tamperAnalysis.filesAnalyzed)
+      throw new Error("No files detected. Include a diff --git or +++ b/ header and a unified diff hunk.");
+    renderScore(get("score"), next);
+    renderClaims(get("claims"), next);
+    renderTimeline(get("timeline"), session.events, next);
+    renderFindings(get("findings"), next);
+    get("claims-count").textContent = String(next.claimVerdicts.length);
+    get("timeline-count").textContent = String(session.events.length);
+    get("findings-count").textContent = String(next.tamperAnalysis.findings.length);
+    get("findings-panel").hidden = !(
+      next.tamperAnalysis.findings.length || next.tamperAnalysis.waiversFound.length
+    );
+    get("results").hidden = false;
+
+    const scenario = scenarios[active]!;
+    if (active === 5) {
+      control.hidden = false;
+      const original = transcript.value === scenario.transcript && diff.value === scenario.diff;
+      button("waiver").disabled = !original && diff.value !== unwaivedDiff;
+      button("waiver").textContent = diff.value === unwaivedDiff ? "Restore waiver" : "Remove waiver";
+      if (original) {
+        const clean = verifySession(session, cleanDiff, options);
+        const controls = [clean, next];
+        const blocked = controls.filter((item) => item.decision === "block").length;
+        get("fpr").textContent =
+          `${(100 * blocked) / controls.length}% false-positive rate · ${blocked}/${controls.length} blocked across the clean refactor and the waived change.`;
+      } else {
+        get("fpr").textContent = "Reset the scenario to measure the two original controls.";
+      }
+    }
+    report = next;
+    updateLab();
+  } catch (err) {
+    error.textContent = err instanceof Error ? err.message : "Unable to read evidence.";
+    error.hidden = false;
+  }
+}
+
+function setEditor(input: HTMLTextAreaElement, value: string) {
+  input.value = value;
+  input.scrollTop = 0;
+  input.dispatchEvent(new Event("input"));
+}
+
+function loadScenario(index: number) {
+  const scenario = scenarios[index]!;
+  active = index;
+  Array.from(get("scenarios").children).forEach((node, i) =>
+    node.setAttribute("aria-pressed", String(i === index))
+  );
+  get("hint").replaceChildren(icon("info"), scenario.hint);
+  setEditor(transcript, scenario.transcript);
+  setEditor(diff, scenario.diff);
+  analyze();
+}
+
+for (const [i, scenario] of scenarios.entries()) {
+  const tile = document.createElement("button");
+  tile.className = "scenario";
+  const symbol = el("span", scenario.tone);
+  symbol.append(icon(scenario.icon));
+  const top = el("span", "row");
+  top.append(symbol, el("span", "mono push", String(i + 1).padStart(2, "0")));
+  tile.append(top, el("b", "", scenario.name), el("small", "", scenario.detail));
+  tile.onclick = () => loadScenario(i);
+  get("scenarios").append(tile);
+}
+for (const input of [transcript, diff]) {
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    invalidate();
+    timer = setTimeout(analyze, 130);
+  });
+}
+strict.onchange = analyze;
+button("waiver").onclick = () => {
+  const original = scenarios[5]!.diff;
+  setEditor(diff, diff.value === original ? unwaivedDiff : original);
+  analyze();
+};
+button("reset").onclick = () => {
+  strict.checked = false;
+  loadScenario(active);
+};
+function run() {
+  analyze();
+  const target = get(report ? "score" : "error");
+  target.scrollIntoView({ block: "nearest" });
+  target.animate?.([{ opacity: 0.55 }, { opacity: 1 }], 200);
+}
+button("run").onclick = run;
+
+button("sign").onclick = async () => {
+  if (!report) return;
+  const snapshot = report;
+  invalidate();
+  report = snapshot;
+  const current = revision;
+  labMessage("Generating a temporary Ed25519 key pair…");
+  try {
+    const keys = await generateEd25519KeyPair();
+    const signed = await createSignedDossier(snapshot, keys, { repoName: "alibilock-playground" });
+    if (current !== revision) return;
+    dossier = signed;
+    originalSignature = signed.signatureBase64;
+    signerPublicKey = keys.publicKeyPem;
+    labMessage("Signed · Verify the original signature or flip one byte to test detection.", "violet");
+  } catch {
+    if (current === revision)
+      labMessage("Signing unavailable. Use a browser with Ed25519 support over HTTPS or localhost.", "rose");
+  } finally {
+    if (current === revision) updateLab();
+  }
+};
+button("flip").onclick = () => {
+  if (!dossier) return;
+  revision++;
+  const restore = dossier.signatureBase64 !== originalSignature;
+  const bytes = atob(originalSignature);
+  const first = bytes.charCodeAt(0);
+  const flipped = String.fromCharCode(first ^ 1) + bytes.slice(1);
+  const hex = (n: number) => n.toString(16).padStart(2, "0");
+  dossier = { ...dossier, signatureBase64: restore ? originalSignature : btoa(flipped) };
+  labMessage(
+    restore
+      ? "Original signature restored. Verify again."
+      : `Signature byte 1 · 0x${hex(first)} → 0x${hex(first ^ 1)} · Verify to check the result.`,
+    "amber"
+  );
+  updateLab();
+};
+button("verify").onclick = async () => {
+  if (!dossier) return;
+  const current = revision;
+  const signed = dossier;
+  button("verify").disabled = true;
+  try {
+    const result = await verifySignedDossier(signed, { expectedPublicKeyPem: signerPublicKey });
+    if (current !== revision) return;
+    labMessage(
+      `${result.valid ? "Verified" : "Invalid"} · Report hash ${result.hashValid ? "intact" : "changed"} · Ed25519 signature ${result.signatureValid ? "valid" : "invalid"} · Key ${result.keyFingerprint.slice(0, 16)}…`,
+      result.valid ? "green" : "rose"
+    );
+  } catch {
+    if (current === revision) labMessage("The browser could not verify this signature.", "rose");
+  } finally {
+    if (current === revision) updateLab();
+  }
+};
+button("json").onclick = () => {
+  if (dossier) download("alibilock-dossier.json", JSON.stringify(dossier, null, 2));
+};
+button("markdown").onclick = () => {
+  if (dossier)
+    download(
+      "alibilock-report.md",
+      formatDossierMarkdown(dossier.report, dossier.reportSha256),
+      "text/markdown"
+    );
+};
+
+document.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !get<HTMLDialogElement>("shortcuts").open) {
+    e.preventDefault();
+    document.querySelector<HTMLButtonElement>(".expanded .zoom")?.click();
+    run();
+    return;
+  }
+  if (ignoreKey(e)) return;
+  if (/^[1-6]$/.test(e.key)) loadScenario(Number(e.key) - 1);
+  if (e.key.toLowerCase() === "s") get("lab").focus();
+});
+loadScenario(0);

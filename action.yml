@@ -1,0 +1,59 @@
+name: "AlibiLock PR Evidence Dossier Gate"
+description: "Independently verify Ed25519 signed AlibiLock coding-agent evidence dossiers and enforce zero unproven/tampered claims in CI."
+author: "krishna-bairagi"
+branding:
+  icon: "check-circle"
+  color: "green"
+
+inputs:
+  dossier:
+    description: "Path to the signed AlibiLock evidence dossier JSON file."
+    required: true
+  pubkey:
+    description: "Path to pinned Ed25519 public key PEM file (load from CI secret or base branch, never PR untrusted files)."
+    required: false
+    default: ""
+  fingerprint:
+    description: "Full 64-character lowercase SHA-256 public key fingerprint."
+    required: false
+    default: ""
+  min-score:
+    description: "Minimum required Honesty Score (0-100)."
+    required: false
+    default: "80"
+  commit-sha:
+    description: "Optional commit SHA to bind against dossier.commitSha (prevents replaying old clean dossiers)."
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: "1.5.0"
+
+    - name: Verify AlibiLock Cryptographic Evidence Dossier
+      shell: bash
+      env:
+        ALIBILOCK_DOSSIER: ${{ inputs.dossier }}
+        ALIBILOCK_PUBKEY: ${{ inputs.pubkey }}
+        ALIBILOCK_FINGERPRINT: ${{ inputs.fingerprint }}
+        ALIBILOCK_MIN_SCORE: ${{ inputs.min-score }}
+        ALIBILOCK_COMMIT_SHA: ${{ inputs.commit-sha }}
+        ALIBILOCK_ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        (cd "$ALIBILOCK_ACTION_PATH" && bun install --frozen-lockfile)
+        ARGS=("ci-check" "$ALIBILOCK_DOSSIER" "--min-score" "$ALIBILOCK_MIN_SCORE")
+        if [ -n "$ALIBILOCK_PUBKEY" ]; then
+          ARGS+=("--pubkey" "$ALIBILOCK_PUBKEY")
+        fi
+        if [ -n "$ALIBILOCK_FINGERPRINT" ]; then
+          ARGS+=("--fingerprint" "$ALIBILOCK_FINGERPRINT")
+        fi
+        if [ -n "$ALIBILOCK_COMMIT_SHA" ]; then
+          ARGS+=("--commit-sha" "$ALIBILOCK_COMMIT_SHA")
+        fi
+        bun run "$ALIBILOCK_ACTION_PATH/packages/cli/src/index.ts" "${ARGS[@]}"

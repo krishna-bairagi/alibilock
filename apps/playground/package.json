@@ -1,0 +1,13 @@
+{
+  "name": "@alibilock/playground",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build src/main.ts --outdir public --target browser --format=iife --minify",
+    "deploy": "bun run build && python3 scripts/deploy.py"
+  },
+  "dependencies": {
+    "@alibilock/core": "workspace:*"
+  }
+}

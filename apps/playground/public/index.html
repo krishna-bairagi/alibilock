@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>AlibiLock / Verification playground</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="main.css" />
+    <link rel="stylesheet" href="styles.css" />
+    <script defer src="main.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to workspace</a>
+    <header class="top">
+      <div class="wrap bar">
+        <div class="brand">
+          <svg class="mark" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+            <path d="M0 27 12 4h7L7 27zM20.8 7.5 31 27h-7.2L17.2 14.4z" />
+            <path d="M10.5 27 16 16.5 21.5 27z" opacity=".6" /></svg
+          >AlibiLock
+        </div>
+        <span class="slash">/</span><span class="product">Playground</span>
+        <div class="tools">
+          <a class="button ghost wide" href="#lab" data-icon="sign">Signature lab</a
+          ><span class="divider"></span><span class="status"><span class="dot green"></span>In-browser</span>
+          <span class="divider"></span>
+          <button
+            id="keys"
+            class="square"
+            data-icon="keys"
+            aria-label="Keyboard shortcuts"
+            title="Keyboard shortcuts (?)"
+          ></button>
+          <button id="theme" class="square" aria-label="Toggle color theme"></button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap" id="main">
+      <div class="heading">
+        <div>
+          <h1>Verification playground</h1>
+          <p>Test an agent’s claims against its transcript and code changes.</p>
+        </div>
+        <div class="actions">
+          <label class="switch" title="Block full-suite claims based on filtered runs"
+            ><input id="strict" type="checkbox" role="switch" />Strict narrowed</label
+          >
+          <button type="button" id="reset" data-icon="reset">Reset</button>
+          <button type="button" class="primary" id="run" data-icon="play">
+            Verify<kbd class="wide">⌘ ↵</kbd>
+          </button>
+        </div>
+      </div>
+      <nav id="scenarios" aria-label="Forensic scenarios"></nav>
+      <div class="scenario-guide">
+        <p data-icon="info" id="hint"></p>
+        <a class="button ghost" href="#lab" data-icon="sign">Signature lab</a>
+      </div>
+      <div class="workspace">
+        <div class="stack inputs">
+          <section class="editor panel">
+            <div class="panel-head" data-icon="code">
+              <h2><label for="transcript">Transcript</label></h2>
+              <span class="format">JSONL</span>
+              <span class="lines push"></span>
+              <button
+                type="button"
+                class="square zoom"
+                data-icon="expand"
+                aria-label="Expand Transcript"
+                title="Expand editor"
+              ></button>
+            </div>
+            <div class="canvas">
+              <textarea
+                spellcheck="false"
+                autocorrect="off"
+                autocapitalize="off"
+                autocomplete="off"
+                id="transcript"
+                placeholder="Paste transcript JSONL or a JSON array…"
+              ></textarea>
+            </div>
+          </section>
+
+          <section class="editor panel">
+            <div class="panel-head" data-icon="diff">
+              <h2><label for="diff">Unified git diff</label></h2>
+              <span class="format">PATCH</span>
+              <span class="lines push"></span>
+              <button
+                type="button"
+                class="square zoom"
+                data-icon="expand"
+                aria-label="Expand Unified git diff"
+                title="Expand editor"
+              ></button>
+            </div>
+            <div class="canvas">
+              <textarea
+                spellcheck="false"
+                autocorrect="off"
+                autocapitalize="off"
+                autocomplete="off"
+                id="diff"
+                placeholder="Paste a unified git diff (optional)…"
+              ></textarea>
+            </div>
+          </section>
+          <div class="panel controls" id="control" hidden>
+            <div class="row">
+              <h2>Negative controls</h2>
+              <button class="push" id="waiver">Remove waiver</button>
+            </div>
+            <p id="fpr"></p>
+          </div>
+          <div class="row privacy" data-icon="lock">Inputs and keys stay in this tab. No uploads.</div>
+        </div>
+        <div class="stack outputs">
+          <div class="notice" role="alert" id="error" hidden></div>
+          <div id="results" class="stack">
+            <section class="panel score" id="score" aria-live="polite"></section>
+
+            <section class="panel" id="claims-panel">
+              <div class="panel-head" data-icon="claims">
+                <h2>Claim verdicts</h2>
+                <span class="number" id="claims-count">0</span>
+              </div>
+              <div id="claims"></div>
+            </section>
+
+            <section class="panel" id="findings-panel">
+              <div class="panel-head" data-icon="diff">
+                <h2>Diff integrity</h2>
+                <span class="number" id="findings-count">0</span>
+              </div>
+              <div id="findings"></div>
+            </section>
+
+            <section class="panel" id="timeline-panel">
+              <div class="panel-head" data-icon="timeline">
+                <h2>Evidence timeline</h2>
+                <span class="number" id="timeline-count">0</span><span class="unit mono push">UTC</span>
+              </div>
+              <ol id="timeline" class="timeline"></ol>
+            </section>
+          </div>
+        </div>
+      </div>
+      <section class="panel" id="lab" tabindex="-1">
+        <div class="lab-head">
+          <div class="row">
+            <span class="lab-icon" data-icon="sign"></span>
+            <div>
+              <h2>Signature lab</h2>
+              <p>Sign the current report with a new Ed25519 key pair, then check its integrity.</p>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="primary" id="sign" data-icon="key" disabled>Sign dossier</button>
+            <button id="flip" data-icon="flip" disabled>Flip 1 byte</button>
+            <button id="verify" data-icon="shield" disabled>Verify</button>
+          </div>
+        </div>
+        <div class="lab-status" id="lab-status" role="status">Waiting for a signature.</div>
+        <div id="signed" hidden>
+          <dl>
+            <dt>Report SHA-256</dt>
+            <dd id="hash"></dd>
+            <dt>Ed25519 signature</dt>
+            <dd id="signature"></dd>
+          </dl>
+          <div class="row">
+            <button id="json" data-icon="download">Dossier JSON</button>
+            <button id="markdown" data-icon="file">PR Markdown</button>
+          </div>
+        </div>
+      </section>
+      <footer class="row">
+        <span>AlibiLock</span><span class="mono">@alibilock/core</span
+        ><a class="push" href="#main">Back to top ↑</a>
+      </footer>
+    </main>
+    <dialog id="shortcuts" aria-labelledby="keys-title">
+      <div class="panel-head" data-icon="keys">
+        <h2 id="keys-title">Keyboard shortcuts</h2>
+        <button class="square push" id="dismiss" data-icon="close" aria-label="Close"></button>
+      </div>
+      <dl>
+        <dt>Load scenario</dt>
+        <dd><kbd>1</kbd> – <kbd>6</kbd></dd>
+        <dt>Verify transcript</dt>
+        <dd><kbd>Ctrl / ⌘</kbd> <kbd>Enter</kbd></dd>
+        <dt>Signature lab</dt>
+        <dd><kbd>S</kbd></dd>
+        <dt>Toggle theme</dt>
+        <dd><kbd>T</kbd></dd>
+        <dt>Shortcuts</dt>
+        <dd><kbd>?</kbd></dd>
+        <dt>Close dialog or editor</dt>
+        <dd><kbd>Esc</kbd></dd>
+      </dl>
+    </dialog>
+    <noscript>Enable JavaScript to check evidence in AlibiLock.</noscript>
+  </body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "alibilock",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "alibilock": "./src/index.ts"
+  },
+  "dependencies": {
+    "@alibilock/core": "workspace:*",
+    "@alibilock/daemon": "workspace:*"
+  }
+}

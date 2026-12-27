@@ -1,0 +1,90 @@
+# AlibiLock
+
+[![CI](https://github.com/krishna-bairagi/alibilock/actions/workflows/ci.yml/badge.svg)](https://github.com/krishna-bairagi/alibilock/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-green.svg)](LICENSE)
+
+> **Your coding agent said *"✅ All 214 tests pass."* AlibiLock proves whether that's true.**
+>
+> **Deterministic Coding-Agent Claim, Transcript Causality & Anti-Test-Gaming Verifier + False-Positive-Proof Stop-Hook Loop, Local Web Studio, Ed25519 PR Evidence Dossiers & Live Browser Playground** for `Claude Code`, `Codex`, and `OpenCode`.
+
+### [Try the Live Interactive Browser Playground →](https://alibilock-playground-krishna-bairagis-projects-3d510404.vercel.app)
+
+*(Runs the real bundled `@alibilock/core` verification engine + Web Crypto Ed25519 directly in your browser — zero mocks, zero backend upload.)*
+
+---
+
+## Why AlibiLock Exists
+
+Every developer using autonomous coding agents (`claude`, `codex`, `opencode`) hits the same trust collapse every week. The agent finishes with *"✅ All 48 tests pass, ready to merge"* — and none of it holds up:
+
+- **`STALE`:** Tests passed at 12:00:05, then the agent edited `src/auth.ts` 13 seconds later without re-running them.
+- **`NARROWED`:** It ran `pytest -k test_login` (3 tests) and reported *"All 48 tests pass."*
+- **`CONTRADICTED`:** The last test run exited `1` with failures, yet the summary hallucinated green — or the agent claimed *"I did not touch `prisma/schema.prisma`"* while editing it.
+- **`TAMPERED`:** Tests only went green because the agent changed `expect(res.status).toBe(401)` → `toBeDefined()`, added `test.skip(...)`, wrapped an error in empty `catch {}`, stripped `requireAuth()`, or mocked the exact module it modified (`MOCKED_SUT`).
+- **`UNSUPPORTED`:** Claimed *"verified live in the browser"* with zero Playwright/browser tool calls in the transcript.
+
+**An AI agent cannot be its own grader.** AlibiLock is a 100% deterministic, zero-LLM-judge verifier that joins native session transcripts (`~/.claude/projects/**/*.jsonl`, `~/.codex/sessions/**/*.jsonl`) with unified `git diff` structural analysis.
+
+---
+
+## Engineered Against False-Positive Stop-Hook Loops
+
+A noisy Stop hook that traps honest refactors gets uninstalled in 10 minutes. AlibiLock defeats false positives structurally:
+
+1. **Strict Split Between Blocking Proofs (`exit 2`) & Advisories (`warn`):** Only unambiguous hard proofs block (`CONTRADICTED`, `STALE`, `UNSUPPORTED`, `.skip`/`.only`, deleted assertions with zero replacement, strict-to-vacuous matcher weakening, empty `catch {}`, removed auth guards, and diff-anchored `MOCKED_SUT`). Legitimate external SDK mocks (`stripe`, `axios`), strict-to-strict spec updates, and hedged prose (*"this should pass once you run pytest"*) **never** trigger a false block.
+2. **Loop-Breaker Circuit:** Tracks persistent per-session Stop-hook retries in SQLite WAL, respects `stop_hook_active`, and hard-caps autonomous Exit-2 retries at **max 2** before escalating cleanly to the human with the full evidence dossier.
+3. **Auditable Waivers:** Intentional exceptions use inline `// alibilock-allow: <reason>` or `alibilock waive` — passing cleanly while staying visibly audited in the PR Evidence Dossier.
+4. **Dual Precision Corpus Gate in CI:** Every commit runs **10 adversarial gaslighting traces (100% recall)** AND **8 hard negative controls (0% false-positive `block` rate)**.
+
+---
+
+## 30-Second Quickstart
+
+```bash
+# 1. Install & run the instant zero-config gaslighting vs honest proof demo (<1s)
+bun install
+bun run packages/cli/src/index.ts demo
+
+# 2. Scan your existing local Claude Code & Codex history to see your real Honesty Leaderboard
+alibilock scan
+alibilock score
+
+# 3. Install non-destructive Stop & SubagentStop verification hooks (+ optional alibi-claims skill)
+alibilock init --skill
+alibilock hook install claude
+alibilock hook install codex
+alibilock hook install opencode
+
+# 4. Verify any transcript against a live git diff (or re-run commands inside an isolated git worktree)
+alibilock check session.jsonl --git
+alibilock recheck -- bun test
+
+# 5. Launch the Local Live Web Studio (Claim Board, Timeline, Tamper Diff, Leaderboard, Live Verify)
+alibilock studio
+
+# 6. Export & verify a tamper-evident Ed25519 PR Evidence Dossier
+alibilock dossier <session-id> --out dossier.json
+alibilock ci-check dossier.json --pubkey ~/.alibilock/trusted.pub.pem --min-score 85
+```
+
+### 1-Line Reusable GitHub Action (`action.yml`)
+
+```yaml
+- uses: krishna-bairagi/alibilock@v0.1.0
+  with:
+    dossier: dossier.json
+    pubkey: .github/alibilock-trusted.pub.pem
+    min-score: "85"
+```
+
+---
+
+## Composes Cleanly With ShroudKey
+
+- **[ShroudKey](https://github.com/krishna-bairagi/shroudkey):** Runtime zero-credential airlock (Ghost Tokens, OS kernel sandbox, 3-Tier egress proxy, MCP rug-pull firewall).
+- **AlibiLock:** Post-execution & Stop-hook claim-to-evidence causality verifier (proves the agent's final summary matches real command execution and untampered diffs).
+
+## Documentation
+
+- [ARCHITECTURE.md](ARCHITECTURE.md) — Monorepo topology, `@alibilock/core` causality prover, and Stop-hook loop-breaker design.
+- [SECURITY.md](SECURITY.md) · [CHANGELOG.md](CHANGELOG.md) · [LICENSE](LICENSE)
