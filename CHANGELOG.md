@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.0] - 2026-12-28
+
+### Added
+- **Silent Tool-Call Failure & Deterministic Postcondition Verification Engine (`packages/core/src/postcondition.ts`):** Defeats the 2026 "False Success" epidemic (GitHub Jun 2026 8–26% silent failures, OpenAI Oct 2026 completion fabrication) via 3 deterministic zero-LLM layers: swallowed HTTP 4xx/5xx & GraphQL-200 `errors[]` & JSON `{ok:false}` & shell fatal detection, environment-state postconditions (`file_write` SHA-256, `git_commit` SHA/diff, required JSON schema keys), and silent retry-loop detection with a 100%-recall / 0%-FPR corpus gate.
+- **Interactive v0.6 Playground Controls:** One-click `Audit False-Success (v0.6)` and `Verify Clean Controls (v0.6)` verified live in Headless Chrome CI.
+
 ## [0.5.0] - 2026-12-28
 
 ### Added

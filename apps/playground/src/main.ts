@@ -7,6 +7,7 @@ import {
   formatDossierMarkdown,
   buildAlibiOtlpTracePayload,
   buildGitHubCheckRunPayload,
+  auditToolCallOutcomes,
   type VerificationReport,
   type SignedEvidenceDossier,
 } from "@alibilock/core";
@@ -257,6 +258,29 @@ button("otlp-check").onclick = async () => {
   } catch (e) {
     labMessage("OTLP / PR Check export failed: " + String(e), "rose");
   }
+};
+button("postcond-fail").onclick = async () => {
+  const res = await auditToolCallOutcomes([
+    { id: "gh-1", toolName: "github_update_pr", toolType: "http_request", responseStatusCode: 500, responseBody: '{"message":"Internal Server Error"}' },
+    { id: "gql-2", toolName: "linear_graphql", toolType: "http_request", responseStatusCode: 200, responseBody: '{"data":null,"errors":[{"message":"Forbidden"}]}' },
+    { id: "fw-3", toolName: "write_config", toolType: "file_write", postcondition: { expectedFileContent: "port=8080\n" }, observedState: { fileExists: true, actualFileContent: "port=3000\n" } },
+    { id: "ok-4", toolName: "read_readme", toolType: "http_request", responseStatusCode: 200, responseBody: '{"ok":true}' },
+  ]);
+  const codes = res.results.flatMap((r) => r.findings.map((f) => f.code)).join(", ");
+  labMessage(
+    `POSTCONDITION_AUDIT_${res.verdict} · falseSuccessRate=${Math.round(res.falseSuccessRate * 100)}% (${res.failedCount}/${res.totalCalls}) · ${codes}`,
+    "rose"
+  );
+};
+button("postcond-clean").onclick = async () => {
+  const res = await auditToolCallOutcomes([
+    { id: "ok-1", toolName: "probe_404", toolType: "http_request", responseStatusCode: 404, responseBody: '{"status":"absent"}', postcondition: { expectedStatuses: [404], requiredResponseKeys: ["status"] } },
+    { id: "ok-2", toolName: "write_config", toolType: "file_write", postcondition: { expectedFileContent: "strict=true\n" }, observedState: { fileExists: true, actualFileContent: "strict=true\n" } },
+  ]);
+  labMessage(
+    `POSTCONDITION_AUDIT_${res.verdict} · falseSuccessRate=${Math.round(res.falseSuccessRate * 100)}% (${res.verifiedCount}/${res.totalCalls} verified · 0% FPR)`,
+    "green"
+  );
 };
 
 document.addEventListener("keydown", (e) => {

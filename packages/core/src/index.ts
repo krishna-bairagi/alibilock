@@ -8,3 +8,4 @@ export * from "./live-proof.ts";
 export * from "./shroudkey-bridge.ts";
 export * from "./sarif.ts";
 export * from "./otlp-github.ts";
+export * from "./postcondition.ts";
