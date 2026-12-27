@@ -7,6 +7,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import {
+  auditToolCallOutcomes,
   buildAlibiOtlpTracePayload,
   buildGitHubCheckRunPayload,
   createSignedDossier,
@@ -22,6 +23,7 @@ import {
   type ShroudKeyReceiptInput,
   type SignedEvidenceDossier,
   type SignedLiveExecutionProof,
+  type ToolCallOutcomeInput,
 } from "@alibilock/core";
 import {
   AlibiStudioServer,
@@ -37,7 +39,7 @@ import {
 import { runAlibiDoctor } from "./doctor.ts";
 import { installAlibiClaimsSkill, installAlibiHook, type AlibiHookTarget } from "./hooks.ts";
 
-const VERSION = "0.4.0";
+const VERSION = "0.6.0";
 
 function printHelp(): void {
   console.log(`alibilock v${VERSION} — Your coding agent said all tests pass. AlibiLock proves whether that's true.
@@ -713,6 +715,28 @@ export async function main(argv: string[] = process.argv.slice(2), cwd: string =
       await server.stop();
       store.close();
       return 0;
+    }
+
+    case "audit-calls": {
+      const file = argv[1];
+      if (!file || file.startsWith("--")) {
+        console.error("Usage: alibilock audit-calls <tool-calls.json> [--json]");
+        return 2;
+      }
+      const raw = JSON.parse(readFileSync(resolve(cwd, file), "utf8")) as ToolCallOutcomeInput[] | { calls: ToolCallOutcomeInput[] };
+      const calls = Array.isArray(raw) ? raw : raw.calls ?? [];
+      const report = await auditToolCallOutcomes(calls);
+      if (argv.includes("--json")) {
+        console.log(JSON.stringify(report, null, 2));
+      } else {
+        console.log(`AlibiLock Postcondition Audit: ${report.verdict} (${report.totalCalls} calls, ${report.failedCount} failed, ${report.suspiciousCount} suspicious)`);
+        for (const r of report.results) {
+          for (const f of r.findings) {
+            console.log(`  [${f.severity.toUpperCase()}] ${f.code} (${r.toolName}): ${f.detail}`);
+          }
+        }
+      }
+      return report.verdict === "VERIFIED" ? 0 : 2;
     }
 
     case "demo":
