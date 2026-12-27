@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0] — 2026-12-28
+
+### Security Hardening (Claude Opus Red-Team Audit — P0-8 through P0-10 + P1s)
+- **Tool-Call Postcondition Verifier (`postcondition.ts`):** Fail-closed when `observedState`, target hash, or commit SHA is missing; fixed Go panic regex; rejected HTTP `0` and `3xx` redirects; caught MCP `{isError: true}` and GraphQL batch error arrays; added recursive canonical parameter keys and path normalization.
+- **PR/CI Regression-Suppression Auditor (`ci-sabotage.ts`):** Caught whole-workflow deletion (`+++ /dev/null`) and renames (`rename from`/`rename to`), YAML list-item prefixes (`- continue-on-error: true`) and inline `#` comments, `|| :` and `set +e` exit swallowing, fake comment/swallowed test replacements (`run: # bun test`, `pytest || :`), `git commit -n` / `HUSKY=0` / `core.hooksPath`, and nested `**/package.json` test neutering.
+- **Regression Suite:** Added `tests/regression/v080_audit_hardening.test.ts` (`32/32` tests passing).
+
 ## [0.7.0] - 2026-12-28
 
 ### Added

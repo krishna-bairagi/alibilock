@@ -1,6 +1,6 @@
 {
   "name": "alibilock",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "bin": {
     "alibilock": "./src/index.ts"

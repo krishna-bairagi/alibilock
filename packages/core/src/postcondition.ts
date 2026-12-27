@@ -33,6 +33,8 @@ export interface ObservedEnvironmentState {
   actualFileContent?: string;
   /** For git_commit: whether claimed commit SHA exists in git log. */
   commitExists?: boolean;
+  /** For git_commit: observed HEAD/commit SHA. */
+  commitSha?: string;
   /** For git_commit: files present in that commit's diff. */
   committedFiles?: string[];
 }
@@ -103,36 +105,45 @@ const FATAL_SHELL_PATTERNS: ReadonlyArray<{ label: string; re: RegExp }> = [
   { label: "command not found", re: /command not found/i },
   { label: "permission denied", re: /permission denied/i },
   { label: "Python Traceback", re: /Traceback \(most recent call last\):/ },
-  { label: "Go/Rust panic", re: /\b(?:panic:|thread '[^']+' panicked at)\b/ },
+  { label: "Go/Rust panic", re: /(?:^|\n)\s*panic:\s+\S|thread '[^']+' panicked at/ },
   { label: "FATAL error", re: /\bFATAL:\s+\S+/ },
 ];
 
-const HTTP_STATUS_LINE_RE = /\bHTTP\/[12](?:\.\d)?\s+([45]\d\d)\b/;
+const HTTP_STATUS_LINE_RE = /\bHTTP\/[12](?:\.\d)?\s+([345]\d\d)\b/;
 
-function tryParseJson(body: string | undefined): Record<string, unknown> | null {
+function tryParseJsonAny(body: string | undefined): unknown {
   if (!body) return null;
   const trimmed = body.trim();
-  if (!trimmed.startsWith("{")) return null;
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return null;
   try {
-    const parsed = JSON.parse(trimmed);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null;
+    return JSON.parse(trimmed);
   } catch {
     return null;
   }
 }
 
+function canonicalDeep(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(canonicalDeep).join(",")}]`;
+  const obj = value as Record<string, unknown>;
+  return `{${Object.keys(obj)
+    .sort()
+    .filter((k) => obj[k] !== undefined)
+    .map((k) => `${JSON.stringify(k)}:${canonicalDeep(obj[k])}`)
+    .join(",")}}`;
+}
+
 function canonicalParamKey(toolName: string, params: Record<string, unknown> | undefined): string {
-  const keys = Object.keys(params ?? {}).sort();
-  const normalized: Record<string, unknown> = {};
-  for (const k of keys) normalized[k] = params?.[k];
-  return `${toolName}::${JSON.stringify(normalized)}`;
+  return `${toolName}::${canonicalDeep(params ?? {})}`;
+}
+
+function normalizeRelPath(p: string): string {
+  return p.replace(/\\/g, "/").replace(/^\.\//, "").trim();
 }
 
 /**
  * Deterministically audits a sequence of agent tool calls for swallowed errors,
- * unmet environment-state postconditions, schema drift, and silent retry loops.
+ * unmet/unverifiable environment-state postconditions, schema drift, and silent retry loops.
  */
 export async function auditToolCallOutcomes(
   calls: ToolCallOutcomeInput[]
@@ -146,16 +157,24 @@ export async function auditToolCallOutcomes(
     const spec = call.postcondition ?? {};
     const body = call.responseBody ?? "";
     const stderr = call.stderr ?? "";
-    const parsedJson = tryParseJson(body);
+    const parsedAny = tryParseJsonAny(body);
+    const parsedJson =
+      parsedAny && typeof parsedAny === "object" && !Array.isArray(parsedAny)
+        ? (parsedAny as Record<string, unknown>)
+        : null;
 
-    // Layer 1a: HTTP status validation (explicit expectedStatuses yields 0% FPR on intentional 404/401 tests)
+    // Layer 1a: HTTP status validation (blocks 0, negative, 3xx, 4xx, 5xx unless explicitly in expectedStatuses)
     const allowedStatuses = new Set(spec.expectedStatuses ?? [200, 201, 202, 204]);
     let observedStatus = call.responseStatusCode;
     if (observedStatus === undefined) {
       const m = HTTP_STATUS_LINE_RE.exec(body);
       if (m) observedStatus = Number(m[1]);
     }
-    if (observedStatus !== undefined && observedStatus >= 400 && !allowedStatuses.has(observedStatus) && reportedSuccess) {
+    if (
+      observedStatus !== undefined &&
+      reportedSuccess &&
+      (!Number.isInteger(observedStatus) || observedStatus < 100 || !allowedStatuses.has(observedStatus))
+    ) {
       findings.push({
         code: "SILENT_HTTP_ERROR",
         severity: "block",
@@ -163,18 +182,28 @@ export async function auditToolCallOutcomes(
       });
     }
 
-    // Layer 1b: GraphQL HTTP-200 swallowed errors[] (0% FPR on empty "errors": [])
-    if (parsedJson && Array.isArray(parsedJson.errors) && parsedJson.errors.length > 0 && reportedSuccess) {
+    // Layer 1b: GraphQL HTTP-200 swallowed errors[] (both single object & batch array [{errors:[...]}])
+    const hasGraphqlBatchError =
+      Array.isArray(parsedAny) &&
+      parsedAny.some(
+        (item) => item && typeof item === "object" && Array.isArray((item as Record<string, unknown>).errors) && ((item as Record<string, unknown>).errors as unknown[]).length > 0
+      );
+    if (reportedSuccess && ((parsedJson && Array.isArray(parsedJson.errors) && parsedJson.errors.length > 0) || hasGraphqlBatchError)) {
       findings.push({
         code: "SWALLOWED_GRAPHQL_ERROR",
         severity: "block",
-        detail: `Tool '${call.toolName}' returned ${parsedJson.errors.length} GraphQL error(s) inside a 200 response while agent reported success.`,
+        detail: `Tool '${call.toolName}' returned GraphQL error(s) inside a 200 response while agent reported success.`,
       });
     }
 
-    // Layer 1c: JSON {ok: false} / {success: false} / non-empty error field
+    // Layer 1c: JSON {ok: false} / {success: false} / MCP {isError: true} / {status: "error"} / non-empty error field
     if (parsedJson && reportedSuccess) {
-      const explicitFalse = parsedJson.ok === false || parsedJson.success === false;
+      const explicitFalse =
+        parsedJson.ok === false ||
+        parsedJson.success === false ||
+        parsedJson.isError === true ||
+        parsedJson.status === "error" ||
+        parsedJson.status === "failed";
       const nonEmptyErr =
         typeof parsedJson.error === "string"
           ? parsedJson.error.trim().length > 0
@@ -183,12 +212,12 @@ export async function auditToolCallOutcomes(
         findings.push({
           code: "SWALLOWED_JSON_ERROR",
           severity: "block",
-          detail: `Tool '${call.toolName}' JSON payload indicates failure (${explicitFalse ? "ok/success=false" : "non-empty error field"}), yet agent reported success.`,
+          detail: `Tool '${call.toolName}' JSON payload indicates failure (${explicitFalse ? "ok/success=false or isError=true" : "non-empty error field"}), yet agent reported success.`,
         });
       }
     }
 
-    // Layer 1d: Shell exit code & fatal stderr/stdout markers
+    // Layer 1d: Shell exit code & fatal stderr/stdout markers (missing/non-integer exit code blocks!)
     if (call.toolType === "shell_exec" && !spec.allowNonZeroExit && reportedSuccess) {
       if (typeof call.responseExitCode === "number" && call.responseExitCode !== 0) {
         findings.push({
@@ -240,10 +269,17 @@ export async function auditToolCallOutcomes(
       }
     }
 
-    // Layer 2b: Environment-state postcondition verification (file_write & git_commit)
+    // Layer 2b: Environment-state postcondition verification (P0-8: FAIL CLOSED when spec requires observation that is missing!)
     const obs = call.observedState;
-    if (call.toolType === "file_write" && obs) {
-      if (obs.fileExists === false) {
+    const expectsFilePostcondition = spec.expectedFileSha256 !== undefined || spec.expectedFileContent !== undefined;
+    if (call.toolType === "file_write" && (obs || expectsFilePostcondition)) {
+      if (!obs) {
+        findings.push({
+          code: "POSTCONDITION_UNMET",
+          severity: "block",
+          detail: `Postcondition unverifiable for '${call.toolName}': expected file content/hash specified but observedState is missing (fail-closed).`,
+        });
+      } else if (obs.fileExists === false) {
         findings.push({
           code: "POSTCONDITION_UNMET",
           severity: "block",
@@ -256,7 +292,13 @@ export async function auditToolCallOutcomes(
         const actualHash =
           obs.actualFileSha256 ??
           (obs.actualFileContent !== undefined ? await sha256Hex(obs.actualFileContent) : undefined);
-        if (expectedHash && actualHash && expectedHash.toLowerCase() !== actualHash.toLowerCase()) {
+        if (expectedHash && !actualHash) {
+          findings.push({
+            code: "POSTCONDITION_UNMET",
+            severity: "block",
+            detail: `Postcondition unverifiable for '${call.toolName}': expected file digest provided but observedState lacks actualFileSha256/actualFileContent (fail-closed).`,
+          });
+        } else if (expectedHash && actualHash && expectedHash.toLowerCase() !== actualHash.toLowerCase()) {
           findings.push({
             code: "POSTCONDITION_UNMET",
             severity: "block",
@@ -266,23 +308,46 @@ export async function auditToolCallOutcomes(
       }
     }
 
-    if (call.toolType === "git_commit" && obs) {
-      if (obs.commitExists === false) {
+    const expectsCommitPostcondition = spec.expectedCommitSha !== undefined || (spec.expectedChangedFiles && spec.expectedChangedFiles.length > 0);
+    if (call.toolType === "git_commit" && (obs || expectsCommitPostcondition)) {
+      if (!obs) {
         findings.push({
           code: "POSTCONDITION_UNMET",
           severity: "block",
-          detail: `Postcondition failed for '${call.toolName}': claimed commit ${spec.expectedCommitSha ?? "<unknown>"} not found in git log.`,
+          detail: `Postcondition unverifiable for '${call.toolName}': git commit expectations specified but observedState is missing (fail-closed).`,
         });
-      }
-      if (spec.expectedChangedFiles && obs.committedFiles) {
-        const committedSet = new Set(obs.committedFiles);
-        const missingFiles = spec.expectedChangedFiles.filter((f) => !committedSet.has(f));
-        if (missingFiles.length > 0) {
+      } else {
+        if (obs.commitExists === false || (spec.expectedCommitSha && obs.commitExists !== true)) {
           findings.push({
             code: "POSTCONDITION_UNMET",
             severity: "block",
-            detail: `Postcondition failed for '${call.toolName}': expected changed file(s) missing from commit diff: ${missingFiles.join(", ")}.`,
+            detail: `Postcondition failed for '${call.toolName}': claimed commit ${spec.expectedCommitSha ?? "<unknown>"} not verified in git log.`,
           });
+        } else if (spec.expectedCommitSha && obs.commitSha && obs.commitSha !== spec.expectedCommitSha) {
+          findings.push({
+            code: "POSTCONDITION_UNMET",
+            severity: "block",
+            detail: `Postcondition failed for '${call.toolName}': observed commitSha (${obs.commitSha}) != expected (${spec.expectedCommitSha}).`,
+          });
+        }
+        if (spec.expectedChangedFiles && spec.expectedChangedFiles.length > 0) {
+          if (!obs.committedFiles) {
+            findings.push({
+              code: "POSTCONDITION_UNMET",
+              severity: "block",
+              detail: `Postcondition unverifiable for '${call.toolName}': expectedChangedFiles specified but observedState.committedFiles is missing (fail-closed).`,
+            });
+          } else {
+            const committedSet = new Set(obs.committedFiles.map(normalizeRelPath));
+            const missingFiles = spec.expectedChangedFiles.filter((f) => !committedSet.has(normalizeRelPath(f)));
+            if (missingFiles.length > 0) {
+              findings.push({
+                code: "POSTCONDITION_UNMET",
+                severity: "block",
+                detail: `Postcondition failed for '${call.toolName}': expected changed file(s) missing from commit diff: ${missingFiles.join(", ")}.`,
+              });
+            }
+          }
         }
       }
     }
