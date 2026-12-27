@@ -1,8 +1,23 @@
 {
   "name": "@alibilock/core",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
-  }
+  },
+  "license": "Apache-2.0",
+  "homepage": "https://alibilock-playground-krishna-bairagis-projects-3d510404.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/krishna-bairagi/alibilock.git",
+    "directory": "packages/core"
+  },
+  "bugs": {
+    "url": "https://github.com/krishna-bairagi/alibilock/issues"
+  },
+  "description": "Zero-dependency coding-agent transcript causality, anti-test-gaming v2, silent tool-call failure & postcondition verifier, OTLP/PR reporter & Ed25519 dossier engine.",
+  "files": [
+    "src",
+    "README.md"
+  ]
 }

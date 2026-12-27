@@ -1,6 +1,6 @@
 {
   "name": "alibilock",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "type": "module",
   "bin": {
     "alibilock": "./src/index.ts"
@@ -8,5 +8,15 @@
   "dependencies": {
     "@alibilock/core": "workspace:*",
     "@alibilock/daemon": "workspace:*"
+  },
+  "license": "Apache-2.0",
+  "homepage": "https://alibilock-playground-krishna-bairagis-projects-3d510404.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/krishna-bairagi/alibilock.git",
+    "directory": "packages/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/krishna-bairagi/alibilock/issues"
   }
 }
