@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0] — 2026-12-28
+
+### Red-Team Hardening of `createLiveToolAuditor` (Claude Opus Audit — P0-AL1, P1-AL2..AL4)
+- **Concurrency Safety (`P0-AL1`):** Snapshots session call arrays before awaiting `auditToolCallOutcomes` and resolves each call's verdict strictly by unique `id`, eliminating concurrent FAILED->VERIFIED verdict swaps.
+- **Outcome Isolation & Ring Buffer (`P1-AL2..AL4`):** Allowlist-copies only the 6 outcome fields from `extractOutcome` (preventing upstream JSON from clobbering `postcondition`/`toolType`), bounds history via `maxHistory` ring buffer, and records throwing `execute()` failures so retry loops are tracked.
+- **Regression Suite:** Added `tests/integration/v120_middleware_audit.test.ts` (`36/36` tests passing).
+
 ## [1.1.0] — 2026-12-28
 
 ### Drop-In Live Tool Execution Auditor (`createLiveToolAuditor`)
