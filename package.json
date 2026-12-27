@@ -18,6 +18,7 @@
     "test:integration": "bun test tests/integration",
     "build:cli": "bun build packages/cli/src/index.ts --outfile dist/alibilock.js --target bun",
     "build:playground": "bun build apps/playground/src/main.ts --outdir apps/playground/public --target browser --format=iife --minify",
+    "test:ui": "bun run build:playground && bun run tests/browser/run.ts",
     "studio": "bun run packages/cli/src/index.ts studio"
   },
   "devDependencies": {
