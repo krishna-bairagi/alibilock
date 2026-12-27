@@ -9,24 +9,29 @@ import { basename, dirname, resolve } from "node:path";
 import {
   createSignedDossier,
   formatDossierMarkdown,
+  formatSarifReport,
   generateEd25519KeyPair,
   parseTranscript,
   verifySession,
+  verifyShroudKeyReceiptForAlibi,
   verifySignedDossier,
+  type ShroudKeyReceiptInput,
   type SignedEvidenceDossier,
 } from "@alibilock/core";
 import {
   AlibiStudioServer,
   EvidenceStore,
+  TranscriptWatcher,
   captureWorkspaceGitDiffDetailed,
   discoverLocalTranscripts,
   getGitCommitSha,
   recheckCommandInWorktree,
   resolveAlibiStateDir,
 } from "@alibilock/daemon";
+import { runAlibiDoctor } from "./doctor.ts";
 import { installAlibiClaimsSkill, installAlibiHook, type AlibiHookTarget } from "./hooks.ts";
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 
 function printHelp(): void {
   console.log(`alibilock v${VERSION} — Your coding agent said all tests pass. AlibiLock proves whether that's true.
@@ -37,8 +42,10 @@ USAGE:
 COMMANDS:
   init [--skill]                     Initialize external evidence store & optional alibi-claims skill
   scan [dir] [--limit N]             Backfill & audit local Claude Code / Codex transcripts into Honesty Leaderboard
-  check <transcript> [opts]          Verify a session transcript against optional --diff <patch> or --git
+  watch [--dir D] [--studio]         Continuously watch local transcripts & stream live verdicts to SQLite/Studio
+  check <transcript> [opts]          Verify transcript (--diff F | --git | --sarif | --shroudkey-receipt R)
   recheck -- <cmd...>                Re-run claimed test/build command inside an isolated git worktree
+  doctor [--json]                    Run 7-point store, key, Stop-hook, transcript, git & ShroudKey diagnostics
   hook install <claude|codex|opencode>  Install Stop/SubagentStop verification hook (with loop-breaker)
   hook check --stdin [--payload J]   Evaluate Stop-hook payload (exit 2 blocks ONLY on unambiguous hard proofs!)
   score [--json]                     Print Honesty Leaderboard grouped by agent harness & model
@@ -367,7 +374,9 @@ export async function main(argv: string[] = process.argv.slice(2), cwd: string =
     case "check": {
       const file = argv[1];
       if (!file) {
-        console.error("Usage: alibilock check <transcript.jsonl> [--diff <patch.diff> | --git] [--strict-narrowed] [--json]");
+        console.error(
+          "Usage: alibilock check <transcript.jsonl> [--diff <patch.diff> | --git] [--shroudkey-receipt <file.json>] [--shroudkey-pubkey <pub.pem>] [--strict-narrowed] [--sarif | --json]"
+        );
         return 2;
       }
       const transcriptText = readFileSync(resolve(cwd, file), "utf8");
@@ -379,23 +388,88 @@ export async function main(argv: string[] = process.argv.slice(2), cwd: string =
             ? captureWorkspaceGitDiffDetailed(cwd)
             : { diff: "", error: undefined };
 
+      const skIdx = argv.indexOf("--shroudkey-receipt");
+      const skPubIdx = argv.indexOf("--shroudkey-pubkey");
+      let shroudkeyTrust;
+      if (skIdx !== -1 && argv[skIdx + 1]) {
+        const skRaw = JSON.parse(readFileSync(resolve(cwd, argv[skIdx + 1]!), "utf8")) as ShroudKeyReceiptInput;
+        const skPub = skPubIdx !== -1 && argv[skPubIdx + 1] ? readFileSync(resolve(cwd, argv[skPubIdx + 1]!), "utf8") : undefined;
+        shroudkeyTrust = await verifyShroudKeyReceiptForAlibi(skRaw, { expectedPublicKeyPem: skPub });
+      }
+
       const store = new EvidenceStore(resolveAlibiStateDir(cwd));
       const session = parseTranscript(transcriptText);
       const report = verifySession(session, diffRes.diff, {
         strictNarrowed: argv.includes("--strict-narrowed"),
         allowInlineWaivers: argv.includes("--allow-inline-waivers"),
         diffCaptureError: diffRes.error,
+        shroudkeyTrust,
         waivers: store.listWaivers(),
       });
       store.saveReport(report, session.events);
       store.close();
 
-      if (argv.includes("--json")) {
+      if (argv.includes("--sarif")) {
+        console.log(JSON.stringify(formatSarifReport(report, VERSION), null, 2));
+      } else if (argv.includes("--json")) {
         console.log(JSON.stringify(report, null, 2));
       } else {
         console.log(formatDossierMarkdown(report));
       }
       return report.decision === "block" ? 1 : 0;
+    }
+
+    case "doctor": {
+      const report = runAlibiDoctor(cwd);
+      if (argv.includes("--json")) {
+        console.log(JSON.stringify(report, null, 2));
+      } else {
+        console.log(`alibilock doctor v${VERSION} (${report.platform})`);
+        console.log("=".repeat(64));
+        for (const c of report.checks) {
+          const badge = c.status === "pass" ? "[PASS]" : c.status === "warn" ? "[WARN]" : "[FAIL]";
+          console.log(`  ${badge} ${c.label}: ${c.detail}`);
+        }
+      }
+      return report.ok ? 0 : 1;
+    }
+
+    case "watch": {
+      const dirIdx = argv.indexOf("--dir");
+      const customDir = dirIdx !== -1 && argv[dirIdx + 1] ? resolve(cwd, argv[dirIdx + 1]!) : undefined;
+      const withStudio = argv.includes("--studio");
+      const store = new EvidenceStore(resolveAlibiStateDir(cwd));
+      let studio: AlibiStudioServer | null = null;
+      if (withStudio) {
+        const studioDir = resolve(dirname(import.meta.path), "../../../apps/studio");
+        studio = new AlibiStudioServer({
+          port: 7441,
+          workspaceDir: resolve(cwd),
+          store,
+          studioStaticDir: existsSync(studioDir) ? studioDir : undefined,
+        });
+        await studio.start();
+        console.log(`AlibiLock Live Web Studio: ${studio.url}`);
+      }
+      const watcher = new TranscriptWatcher({
+        workspaceDir: resolve(cwd),
+        store,
+        customDir,
+        strictNarrowed: argv.includes("--strict-narrowed"),
+        onReport: (rep, fp) => {
+          console.log(`[${rep.decision.toUpperCase()} ${rep.honestyScore}/100] ${rep.sessionId} (${basename(fp)}) — ${rep.summary}`);
+        },
+      });
+      watcher.start();
+      console.log(`AlibiLock watching ${customDir ?? "~/.claude/projects & ~/.codex/sessions"} (Ctrl+C to stop)...`);
+      await new Promise<void>((stopNow) => {
+        process.on("SIGINT", () => stopNow());
+        process.on("SIGTERM", () => stopNow());
+      });
+      watcher.stop();
+      if (studio) await studio.stop();
+      store.close();
+      return 0;
     }
 
     case "recheck": {

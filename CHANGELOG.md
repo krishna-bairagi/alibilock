@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.0] - 2026-12-27
+
+### Added
+- **Cryptographic ShroudKey ↔ AlibiLock Trust Bridge (`shroudkey-bridge.ts` + `--shroudkey-receipt`):**
+  - Pure Web-Crypto independent verifier for `shroudkey.receipt.v1` SHA-256 event hash chains and Ed25519 signatures (with pinned `--shroudkey-pubkey` / 64-hex fingerprint support), uniting runtime containment proof (ShroudKey) with completion & diff causality proof (AlibiLock).
+- **Live Continuous Transcript Watcher (`alibilock watch [--dir] [--studio]`):**
+  - Continuously monitors local Claude Code & Codex transcript directories, verifies updated sessions into SQLite WAL, and streams real-time verdict updates over SSE to Local Web Studio.
+- **GitHub Code Scanning SARIF 2.1.0 Exporter (`formatSarifReport` + `alibilock check ... --sarif`):**
+  - Maps all blocking/advisory tamper findings and unproven claims directly to standard SARIF 2.1.0 results for GitHub Security PR annotations.
+- **7-Point Host & Workspace Diagnostics (`alibilock doctor [--json]`):**
+  - Audits external evidence store & `0600` signing-key permissions, Stop hooks, `alibi-claims` skill, local transcript directories, git workspace, ShroudKey bridge readiness, and detected harnesses.
+- **Shell-Edit Staleness Detection:**
+  - Detects file-mutating shell commands (`sed -i`, `perl -i`, `tee`, `mv`, `cp`, `rm`, `git apply/checkout`, `cat > file`) executed after the last green verification run and flags claims as `STALE`.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

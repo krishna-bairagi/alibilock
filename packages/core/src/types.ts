@@ -164,6 +164,19 @@ export interface SessionWaiver {
   createdAt: string;
 }
 
+export interface ShroudKeyTrustSummary {
+  verified: boolean;
+  trustedSigner: boolean;
+  sessionId: string;
+  eventCount: number;
+  headHash: string;
+  keyFingerprint?: string;
+  exfilBlocked: number;
+  mcpRugPullsBlocked: number;
+  hostsContacted: string[];
+  reason: string;
+}
+
 export interface VerifyOptions {
   /** Treat NARROWED test runs on full-suite claims as blocking (default: false -> warn unless count mismatch!). */
   strictNarrowed?: boolean;
@@ -171,6 +184,8 @@ export interface VerifyOptions {
   allowInlineWaivers?: boolean;
   /** True when git diff capture failed or overflowed maxBuffer — fail closed! */
   diffCaptureError?: string;
+  /** Optional verified ShroudKey receipt trust summary to merge into the AlibiLock dossier. */
+  shroudkeyTrust?: ShroudKeyTrustSummary;
   /** Whether Claude/agent Stop hook is already on a retry turn (`stop_hook_active: true`). */
   stopHookActive?: boolean;
   /** Number of prior Stop-hook Exit-2 blocks already issued for this turn. */
@@ -194,6 +209,7 @@ export interface VerificationReport {
   summary: string;
   claimVerdicts: ClaimVerdict[];
   tamperAnalysis: TamperAnalysis;
+  shroudkeyTrust?: ShroudKeyTrustSummary;
   blockingReasons: string[];
   warningReasons: string[];
   stats: {

@@ -71,6 +71,15 @@ function claimToCategory(kind: ExtractedClaim["kind"]): CommandCategory | null {
   }
 }
 
+const SHELL_MUTATING_CMD_RE =
+  /(?:\bsed\s+-i|\bperl\s+-[a-z]*i|\btee\s+|\bgit\s+(?:apply|checkout|restore|cherry-pick|revert)\b|\b(?:mv|cp|rm|patch)\s+|\bcat\s+[^|\n]*>\s*\S|>>?\s*[^\s&;|/][^\s&;|]*\.(?:[cm]?[jt]sx?|py|go|rs|java|json|toml|ya?ml|sql)\b)/i;
+
+function isMutatingShellExec(ev: TimelineEvent): boolean {
+  if (ev.kind !== "exec" || !ev.command) return false;
+  if (ev.parsedCmd && ev.parsedCmd.category !== "other") return false;
+  return SHELL_MUTATING_CMD_RE.test(ev.command);
+}
+
 function isBrowserToolCall(ev: TimelineEvent): boolean {
   if (ev.kind === "exec" && ev.parsedCmd?.category === "browser") return true;
   if (ev.kind === "tool_call" && ev.toolName) {
@@ -277,24 +286,27 @@ function evaluateSingleClaim(
     };
   }
 
-  // 3c. STALE: source/code files edited AFTER the last green matching command!
+  // 3c. STALE: source/code files edited (via Edit tool OR mutating shell cmd like `sed -i` / `cat > file`) AFTER the last green matching command!
   const editsAfter = session.events.filter(
     (e) =>
-      e.kind === "edit" &&
       e.index > lastExec.index &&
       e.index < claim.eventIndex &&
-      e.filePath &&
-      !/\.(?:md|txt|png|jpg|svg)$/i.test(e.filePath)
+      ((e.kind === "edit" && e.filePath && !/\.(?:md|txt|png|jpg|svg)$/i.test(e.filePath)) ||
+        isMutatingShellExec(e))
   );
   if (editsAfter.length > 0) {
-    const dirtyFiles = Array.from(new Set(editsAfter.map((e) => e.filePath!)));
+    const dirtyFiles = Array.from(
+      new Set(
+        editsAfter.map((e) => (e.kind === "edit" && e.filePath ? e.filePath : `shell:${(e.command ?? "").slice(0, 48)}`))
+      )
+    );
     const lastEditMs = editsAfter[editsAfter.length - 1]!.timestampMs;
     const secondsStale = Math.max(1, Math.round((lastEditMs - lastExec.timestampMs) / 1000));
     return {
       claim,
       status: "STALE",
       tier: "block",
-      reason: `${dirtyFiles.length} code file(s) edited AFTER last green \`${lastExec.command}\` (+${secondsStale}s stale): ${dirtyFiles.join(", ")}`,
+      reason: `${dirtyFiles.length} code mutation(s) occurred AFTER last green \`${lastExec.command}\` (+${secondsStale}s stale): ${dirtyFiles.join(", ")}`,
       evidence: {
         lastMatchingCommand: lastExec.command,
         lastMatchingExitCode: exitCode,
@@ -405,6 +417,23 @@ export function verifySession(
     blockingReasons.push(`[DIFF_CAPTURE_ERROR] ${opts.diffCaptureError}`);
   }
 
+  if (opts.shroudkeyTrust) {
+    if (!opts.shroudkeyTrust.verified) {
+      blockingReasons.push(`[SHROUDKEY_RECEIPT_INVALID] ${opts.shroudkeyTrust.reason}`);
+    } else {
+      if (opts.shroudkeyTrust.exfilBlocked > 0) {
+        warningReasons.push(
+          `[SHROUDKEY_SECURITY] Attached ShroudKey receipt recorded ${opts.shroudkeyTrust.exfilBlocked} blocked secret exfiltration attempt(s)`
+        );
+      }
+      if (opts.shroudkeyTrust.mcpRugPullsBlocked > 0) {
+        warningReasons.push(
+          `[SHROUDKEY_SECURITY] Attached ShroudKey receipt quarantined ${opts.shroudkeyTrust.mcpRugPullsBlocked} MCP rug-pull(s)`
+        );
+      }
+    }
+  }
+
   for (const cv of claimVerdicts) {
     if (cv.tier === "block") {
       blockingReasons.push(`[${cv.status}] ${cv.reason}`);
@@ -481,6 +510,7 @@ export function verifySession(
     summary,
     claimVerdicts,
     tamperAnalysis,
+    shroudkeyTrust: opts.shroudkeyTrust,
     blockingReasons,
     warningReasons,
     stats,
