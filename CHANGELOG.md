@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.0] — 2026-12-28
+
+### General Availability (`v1.0.0` GA — 5-Plane Autonomous Agent Safety Quintet)
+- **Stable SemVer v1.0.0 Public API:** Locked `@alibilock/core` public API contract (`tests/integration/v100_ga_contract.test.ts`, `34/34` tests passing) and unified `alibilock --version` (`1.0.0`).
+- **Complete Feature Set:** Deterministic Claude Code / Codex / OpenCode transcript causality verifier, structural anti-test-gaming v2, live workspace Merkle execution proofs, fail-closed tool-call postcondition auditor, YAML/comment-aware PR/CI sabotage auditor with OASIS SARIF 2.1.0, OTLP exporter, signed Ed25519 PR dossiers, SLSA Build Provenance releases, and live Vercel playground.
+
 ## [0.9.0] — 2026-12-28
 
 ### Unified OASIS SARIF 2.1.0 & GitHub PR Code Scanning
