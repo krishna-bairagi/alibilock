@@ -25,6 +25,10 @@ inputs:
     description: "Optional commit SHA to bind against dossier.commitSha (prevents replaying old clean dossiers)."
     required: false
     default: ""
+  tool-calls:
+    description: "Optional v0.6.0 JSON trace of agent tool calls for deterministic silent-failure & postcondition auditing."
+    required: false
+    default: ""
 
 runs:
   using: "composite"
@@ -42,13 +46,17 @@ runs:
         ALIBILOCK_FINGERPRINT: ${{ inputs.fingerprint }}
         ALIBILOCK_MIN_SCORE: ${{ inputs.min-score }}
         ALIBILOCK_COMMIT_SHA: ${{ inputs.commit-sha }}
+        ALIBILOCK_TOOL_CALLS: ${{ inputs.tool-calls }}
         ALIBILOCK_ACTION_PATH: ${{ github.action_path }}
+        ALIBILOCK_WORKSPACE: ${{ github.workspace }}
       run: |
         set -euo pipefail
-        (cd "$ALIBILOCK_ACTION_PATH" && bun install --frozen-lockfile)
-        ARGS=("ci-check" "$ALIBILOCK_DOSSIER" "--min-score" "$ALIBILOCK_MIN_SCORE")
+        resolve_path() { [[ "$1" = /* ]] && echo "$1" || echo "$ALIBILOCK_WORKSPACE/$1"; }
+        cd "$ALIBILOCK_ACTION_PATH"
+        bun install --frozen-lockfile || bun install
+        ARGS=("ci-check" "$(resolve_path "$ALIBILOCK_DOSSIER")" "--min-score" "$ALIBILOCK_MIN_SCORE")
         if [ -n "$ALIBILOCK_PUBKEY" ]; then
-          ARGS+=("--pubkey" "$ALIBILOCK_PUBKEY")
+          ARGS+=("--pubkey" "$(resolve_path "$ALIBILOCK_PUBKEY")")
         fi
         if [ -n "$ALIBILOCK_FINGERPRINT" ]; then
           ARGS+=("--fingerprint" "$ALIBILOCK_FINGERPRINT")
@@ -56,4 +64,7 @@ runs:
         if [ -n "$ALIBILOCK_COMMIT_SHA" ]; then
           ARGS+=("--commit-sha" "$ALIBILOCK_COMMIT_SHA")
         fi
-        bun run "$ALIBILOCK_ACTION_PATH/packages/cli/src/index.ts" "${ARGS[@]}"
+        bun run --no-env-file "$ALIBILOCK_ACTION_PATH/packages/cli/src/index.ts" "${ARGS[@]}"
+        if [ -n "$ALIBILOCK_TOOL_CALLS" ]; then
+          bun run --no-env-file "$ALIBILOCK_ACTION_PATH/packages/cli/src/index.ts" audit-calls "$(resolve_path "$ALIBILOCK_TOOL_CALLS")"
+        fi
