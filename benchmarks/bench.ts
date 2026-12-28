@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * AlibiLock v1.6.0 — Empirical Latency (p50/p95/p99) & Throughput Benchmark Suite.
+ * AlibiLock v1.7.0 — Empirical Latency (p50/p95/p99) & Throughput Benchmark Suite.
  * Run: `bun run bench` or `bun run benchmarks/bench.ts --json`
  */
 
@@ -135,7 +135,7 @@ async function main() {
 
   const report = {
     tool: "alibilock",
-    version: "1.6.0",
+    version: "1.7.0",
     runtime: `Bun ${Bun.version} (${process.platform}/${process.arch})`,
     results,
   };
@@ -143,7 +143,7 @@ async function main() {
   if (process.argv.includes("--json")) {
     console.log(JSON.stringify(report, null, 2));
   } else {
-    console.log(`\nAlibiLock v1.6.0 Benchmarks — ${report.runtime}\n`);
+    console.log(`\nAlibiLock v1.7.0 Benchmarks — ${report.runtime}\n`);
     console.table(results);
   }
 }

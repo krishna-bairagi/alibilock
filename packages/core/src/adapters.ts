@@ -263,24 +263,35 @@ export function parseTranscript(
   const rawRecords: Array<Record<string, unknown>> = [];
 
   if (trimmed.startsWith("[")) {
-    const arr = JSON.parse(trimmed) as unknown;
-    if (Array.isArray(arr)) {
-      for (const item of arr) {
-        if (item && typeof item === "object") rawRecords.push(item as Record<string, unknown>);
+    try {
+      const arr = JSON.parse(trimmed) as unknown;
+      if (Array.isArray(arr)) {
+        for (const item of arr) {
+          if (item && typeof item === "object") rawRecords.push(item as Record<string, unknown>);
+        }
       }
+    } catch {
+      // Malformed JSON array — fail safely with empty records instead of uncaught SyntaxError
     }
   } else if (trimmed.startsWith("{") && !trimmed.includes("\n")) {
-    const obj = JSON.parse(trimmed) as Record<string, unknown>;
-    if (Array.isArray(obj["events"])) {
-      for (const item of obj["events"] as unknown[]) {
-        if (item && typeof item === "object") rawRecords.push(item as Record<string, unknown>);
+    try {
+      const obj = JSON.parse(trimmed) as unknown;
+      if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+        const rec = obj as Record<string, unknown>;
+        if (Array.isArray(rec["events"])) {
+          for (const item of rec["events"] as unknown[]) {
+            if (item && typeof item === "object") rawRecords.push(item as Record<string, unknown>);
+          }
+        } else if (Array.isArray(rec["messages"])) {
+          for (const item of rec["messages"] as unknown[]) {
+            if (item && typeof item === "object") rawRecords.push(item as Record<string, unknown>);
+          }
+        } else {
+          rawRecords.push(rec);
+        }
       }
-    } else if (Array.isArray(obj["messages"])) {
-      for (const item of obj["messages"] as unknown[]) {
-        if (item && typeof item === "object") rawRecords.push(item as Record<string, unknown>);
-      }
-    } else {
-      rawRecords.push(obj);
+    } catch {
+      // Malformed single-line JSON object — fail safely with empty records
     }
   } else {
     for (const line of trimmed.split(/\r?\n/)) {

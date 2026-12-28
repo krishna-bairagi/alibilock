@@ -331,7 +331,7 @@ export function auditDependencyDiff(diffText: string): DependencyAuditReport {
   };
 }
 
-export function buildDependencyAuditSarif(report: DependencyAuditReport, version = "1.6.0"): Record<string, unknown> {
+export function buildDependencyAuditSarif(report: DependencyAuditReport, version = "1.7.0"): Record<string, unknown> {
   const ruleMap = new Map<string, Record<string, unknown>>();
   for (const f of report.findings) {
     const id = `ALIBILOCK.${f.code}`;

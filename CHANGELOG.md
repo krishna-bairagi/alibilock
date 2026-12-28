@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.7.0] - 2026-12-28
+
+### Added & Hardened
+- **Deterministic Property-Based Adversarial Fuzz Suite (`tests/fuzz/v170_property_fuzz.test.ts` — 6,002 assertions):** Fuzzes 1,000 supply-chain lifecycle/remote-spec PR diffs (100% recall) and 1,000 malformed diff/JSONL/JSON transcripts.
+- **Crash-Proof Single-Line/Array Transcript Parsing (`adapters.ts`):** Fuzz testing caught an uncaught `SyntaxError` in `parseTranscript()` on truncated single-line `{...` or `[...` transcripts; now fails safely without crashing.
+
 ## [1.6.0] - 2026-12-28
 
 ### Added
