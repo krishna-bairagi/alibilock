@@ -37,6 +37,14 @@ inputs:
     description: "Optional v0.9.0 SARIF 2.1.0 output path for CI sabotage findings (for GitHub Code Scanning)."
     required: false
     default: ""
+  dep-diff:
+    description: "Optional v1.4.0 unified PR git diff path for supply-chain dependency & lifecycle-script auditing."
+    required: false
+    default: ""
+  dep-sarif:
+    description: "Optional v1.4.0 SARIF 2.1.0 output path for dependency supply-chain findings."
+    required: false
+    default: ""
 
 runs:
   using: "composite"
@@ -57,6 +65,8 @@ runs:
         ALIBILOCK_TOOL_CALLS: ${{ inputs.tool-calls }}
         ALIBILOCK_PR_DIFF: ${{ inputs.pr-diff }}
         ALIBILOCK_CI_SARIF: ${{ inputs.ci-sarif }}
+        ALIBILOCK_DEP_DIFF: ${{ inputs.dep-diff }}
+        ALIBILOCK_DEP_SARIF: ${{ inputs.dep-sarif }}
         ALIBILOCK_ACTION_PATH: ${{ github.action_path }}
         ALIBILOCK_WORKSPACE: ${{ github.workspace }}
       run: |
@@ -84,4 +94,11 @@ runs:
             CI_ARGS+=("--sarif" "$(resolve_path "$ALIBILOCK_CI_SARIF")")
           fi
           bun run --no-env-file "$ALIBILOCK_ACTION_PATH/packages/cli/src/index.ts" "${CI_ARGS[@]}"
+        fi
+        if [ -n "$ALIBILOCK_DEP_DIFF" ]; then
+          DEP_ARGS=("audit-deps" "$(resolve_path "$ALIBILOCK_DEP_DIFF")")
+          if [ -n "$ALIBILOCK_DEP_SARIF" ]; then
+            DEP_ARGS+=("--sarif" "$(resolve_path "$ALIBILOCK_DEP_SARIF")")
+          fi
+          bun run --no-env-file "$ALIBILOCK_ACTION_PATH/packages/cli/src/index.ts" "${DEP_ARGS[@]}"
         fi

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.5.0] - 2026-12-28
+
+### Added
+- **GitHub Action Supply-Chain Diff Gate (`action.yml`):** Added `dep-diff` and `dep-sarif` inputs wiring `alibilock audit-deps --sarif` into hardened `--no-env-file` CI workflows for native GitHub Code Scanning.
+- **Interactive Supply-Chain Diff Auditor in Live Playground:** Runs real `auditDependencyDiff()` in-browser on multi-vector PR diffs (split-line `postinstall`, `npm:` alias typosquat, lockfile rename, Python `--extra-index-url`).
+
 ## [1.4.0] — 2026-12-28
 
 ### Red-Team Hardening of Supply-Chain Diff Auditor & Runnable Quickstart (Claude Opus Audit — P0-AL-A..E, P1s)
