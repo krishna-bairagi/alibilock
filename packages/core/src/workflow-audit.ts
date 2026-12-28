@@ -266,7 +266,7 @@ export function auditWorkflowPermissions(
   };
 }
 
-export function buildWorkflowPermissionsSarif(report: WorkflowAuditReport, version = "1.9.0"): Record<string, unknown> {
+export function buildWorkflowPermissionsSarif(report: WorkflowAuditReport, version = "2.0.0"): Record<string, unknown> {
   const ruleMap = new Map<string, Record<string, unknown>>();
   for (const f of report.findings) {
     const id = `ALIBILOCK.${f.code}`;

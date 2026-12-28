@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.0] - 2026-12-28
+
+### Added — Enterprise Agent-Safety Platform Milestone
+- **GitHub Action Workflow-Security Gate (`action.yml`):** Added `workflow-files` and `workflow-sarif` inputs wiring `alibilock audit-workflows --sarif` into hardened `--no-env-file` CI workflows for native GitHub Code Scanning.
+- **Interactive GHA Workflow Auditor in Live Playground:** Runs real red-team-hardened `auditWorkflowPermissions()` directly in the browser on trailing `on: {pull_request_target}` Pwn Requests, `refs/pull/.../merge` checkouts, `run: |+` expression injections, and unpinned actions with 0 CSP violations.
+
 ## [1.9.0] - 2026-12-28
 
 ### Security Hardening (4th Independent Red-Team Audit — 5/5 P0s + 2 P1s Closed)

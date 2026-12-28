@@ -10,6 +10,7 @@ import {
   auditToolCallOutcomes,
   auditPrCiSabotage,
   auditDependencyDiff,
+  auditWorkflowPermissions,
   type VerificationReport,
   type SignedEvidenceDossier,
 } from "@alibilock/core";
@@ -327,6 +328,24 @@ button("dep-audit-demo").onclick = () => {
   const res = auditDependencyDiff(diff);
   const codes = [...new Set(res.findings.map((f) => f.code))].join(", ");
   labMessage(`SUPPLY_CHAIN_DIFF_BLOCKED · ${res.blockCount} blocks across ${res.filesScanned} files (${codes})`, "rose");
+};
+
+button("workflow-audit-demo").onclick = () => {
+  const wf = [
+    "jobs:",
+    "  triage:",
+    "    steps:",
+    "      - uses: tj-actions/changed-files@v45",
+    "      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+    "        with:",
+    "          ref: refs/pull/${{ github.event.pull_request.number }}/merge",
+    "      - run: |+",
+    "          echo \"${{ format('{0}', github.event['issue']['title']) }}\"",
+    "on: {pull_request_target: {types: [opened]}}",
+  ].join("\n");
+  const res = auditWorkflowPermissions([{ filename: ".github/workflows/triage.yml", content: wf }]);
+  const codes = [...new Set(res.findings.map((f) => f.code))].join(", ");
+  labMessage(`WORKFLOW_AUDIT_BLOCKED · ${res.blockCount} blocks (${codes})`, "rose");
 };
 
 document.addEventListener("keydown", (e) => {

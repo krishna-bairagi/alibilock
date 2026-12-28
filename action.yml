@@ -45,6 +45,14 @@ inputs:
     description: "Optional v1.4.0 SARIF 2.1.0 output path for dependency supply-chain findings."
     required: false
     default: ""
+  workflow-files:
+    description: "Optional v1.9.0 space-separated .github/workflows/*.yml files to audit for Pwn Requests, expression injection & unpinned actions."
+    required: false
+    default: ""
+  workflow-sarif:
+    description: "Optional v1.9.0 SARIF 2.1.0 output path for GitHub Actions workflow security findings."
+    required: false
+    default: ""
 
 runs:
   using: "composite"
@@ -67,6 +75,8 @@ runs:
         ALIBILOCK_CI_SARIF: ${{ inputs.ci-sarif }}
         ALIBILOCK_DEP_DIFF: ${{ inputs.dep-diff }}
         ALIBILOCK_DEP_SARIF: ${{ inputs.dep-sarif }}
+        ALIBILOCK_WORKFLOW_FILES: ${{ inputs.workflow-files }}
+        ALIBILOCK_WORKFLOW_SARIF: ${{ inputs.workflow-sarif }}
         ALIBILOCK_ACTION_PATH: ${{ github.action_path }}
         ALIBILOCK_WORKSPACE: ${{ github.workspace }}
       run: |
@@ -101,4 +111,17 @@ runs:
             DEP_ARGS+=("--sarif" "$(resolve_path "$ALIBILOCK_DEP_SARIF")")
           fi
           bun run --no-env-file "$ALIBILOCK_ACTION_PATH/packages/cli/src/index.ts" "${DEP_ARGS[@]}"
+        fi
+        if [ -n "$ALIBILOCK_WORKFLOW_FILES" ]; then
+          WF_ARGS=("audit-workflows")
+          while IFS= read -r line; do
+            for token in $line; do
+              [[ -z "$token" ]] && continue
+              WF_ARGS+=("$(resolve_path "$token")")
+            done
+          done <<< "$ALIBILOCK_WORKFLOW_FILES"
+          if [ -n "$ALIBILOCK_WORKFLOW_SARIF" ]; then
+            WF_ARGS+=("--sarif" "$(resolve_path "$ALIBILOCK_WORKFLOW_SARIF")")
+          fi
+          bun run --no-env-file "$ALIBILOCK_ACTION_PATH/packages/cli/src/index.ts" "${WF_ARGS[@]}"
         fi
