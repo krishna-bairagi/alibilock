@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.4.0] — 2026-12-28
+
+### Red-Team Hardening of Supply-Chain Diff Auditor & Runnable Quickstart (Claude Opus Audit — P0-AL-A..E, P1s)
+- **Full JSON & Diff Hardening (`P0-AL-A..E`, `P1s`):** Added `@@` hunk-aware parsing, C-escaped quoted Git path decoding, multi-line & minified JSON scanning across all pairs/lines, `trustedDependencies` & all npm/bun lifecycle hooks, strict SemVer allowlist blocking `""`/`>=1.0.0`/`1.x`/GitHub shorthand/`npm:` alias typosquats/`git://`/`file:`, lockfile rename detection, and Python `--extra-index-url`/`-e`/unpinned requirements — with 0% FPR on `repository`/`bugs` URLs.
+- **Runnable SDK Quickstart:** Added `examples/quickstart.ts` + `tests/integration/v140_dep_audit.test.ts` (`38/38` tests passing).
+
 ## [1.3.0] — 2026-12-28
 
 ### Deterministic Dependency & Lifecycle-Script Supply-Chain Diff Auditor
