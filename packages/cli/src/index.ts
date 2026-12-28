@@ -45,7 +45,7 @@ import {
 import { runAlibiDoctor } from "./doctor.ts";
 import { installAlibiClaimsSkill, installAlibiHook, type AlibiHookTarget } from "./hooks.ts";
 
-const VERSION = "1.8.0";
+const VERSION = "1.9.0";
 
 function printHelp(): void {
   console.log(`alibilock v${VERSION} — Your coding agent said all tests pass. AlibiLock proves whether that's true.

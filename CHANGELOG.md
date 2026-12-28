@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.9.0] - 2026-12-28
+
+### Security Hardening (4th Independent Red-Team Audit — 5/5 P0s + 2 P1s Closed)
+- **Workflow Auditor Hardening (`workflow-audit.ts`, `P0-AL-1..5`, `P1-AL-1..2`):** Added order-independent top-level `on:` trigger pre-pass (catching trailing `on: {pull_request_target}` and `workflow_run`), caught `refs/pull/.../merge` & `gh pr checkout` Pwn Requests, multi-line `${{ ... }}` extraction + bracket normalization (`format('{0}', github.event['issue']['title'])`), full YAML block-scalar headers (`|+`, `|2`, anchors), flow `- { uses: ... }` + strict 64-hex Docker sha256 validation, and fixed `- run: |` + sibling `env:` indentation to guarantee 0% FPR on safe remediations.
+
 ## [1.8.0] - 2026-12-28
 
 ### Added
