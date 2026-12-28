@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.8.0] - 2026-12-28
+
+### Added
+- **GitHub Actions Supply-Chain & Permission-Escalation Auditor (`auditWorkflowPermissions` + `buildWorkflowPermissionsSarif` + `alibilock audit-workflows --sarif`):** Catches mutable unpinned third-party actions (`@v4` vs 40-char commit SHA), untrusted `${{ github.event.* }}` shell expression injections, `pull_request_target` Pwn-Request checkouts, and `permissions: write-all` at 0% FPR on SHA-pinned least-privilege workflows.
+
 ## [1.7.0] - 2026-12-28
 
 ### Added & Hardened

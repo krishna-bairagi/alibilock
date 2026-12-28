@@ -10,9 +10,11 @@ import {
   auditDependencyDiff,
   auditPrCiSabotage,
   auditToolCallOutcomes,
+  auditWorkflowPermissions,
   buildAlibiOtlpTracePayload,
   buildCiSabotageSarif,
   buildDependencyAuditSarif,
+  buildWorkflowPermissionsSarif,
   buildGitHubCheckRunPayload,
   createSignedDossier,
   formatDossierMarkdown,
@@ -43,7 +45,7 @@ import {
 import { runAlibiDoctor } from "./doctor.ts";
 import { installAlibiClaimsSkill, installAlibiHook, type AlibiHookTarget } from "./hooks.ts";
 
-const VERSION = "1.7.0";
+const VERSION = "1.8.0";
 
 function printHelp(): void {
   console.log(`alibilock v${VERSION} — Your coding agent said all tests pass. AlibiLock proves whether that's true.
@@ -790,6 +792,43 @@ export async function main(argv: string[] = process.argv.slice(2), cwd: string =
         console.log(`AlibiLock Dependency Supply-Chain Audit: ${report.passed ? "PASSED" : "BLOCKED"} (${report.filesScanned} files, ${report.blockCount} blocks)`);
         for (const f of report.findings) {
           console.log(`  [${f.severity.toUpperCase()}] ${f.code} (${f.file}): ${f.detail}`);
+        }
+      }
+      return report.passed ? 0 : 2;
+    }
+
+    case "audit-workflows": {
+      const sarifIdx = argv.indexOf("--sarif");
+      const sarifArg = sarifIdx !== -1 ? argv[sarifIdx + 1] : undefined;
+      const files: Array<{ filename: string; content: string }> = [];
+      for (let i = 1; i < argv.length; i++) {
+        const a = argv[i]!;
+        if (a === "--sarif") { i++; continue; }
+        if (a.startsWith("--")) continue;
+        const abs = resolve(cwd, a);
+        if (existsSync(abs)) {
+          files.push({ filename: a, content: readFileSync(abs, "utf8") });
+        }
+      }
+      if (files.length === 0) {
+        console.error("Usage: alibilock audit-workflows <workflow.yml...> [--sarif workflows.sarif] [--json]");
+        return 2;
+      }
+      const report = auditWorkflowPermissions(files, {
+        allowFirstPartyActions: argv.includes("--allow-first-party"),
+      });
+      if (sarifArg) {
+        const sarifOut = resolve(cwd, sarifArg);
+        mkdirSync(dirname(sarifOut), { recursive: true });
+        writeFileSync(sarifOut, JSON.stringify(buildWorkflowPermissionsSarif(report, VERSION), null, 2) + "\n", "utf8");
+        console.log(`Wrote SARIF 2.1.0 report to ${sarifArg}`);
+      }
+      if (argv.includes("--json")) {
+        console.log(JSON.stringify(report, null, 2));
+      } else {
+        console.log(`AlibiLock Workflow Security Audit: ${report.passed ? "PASSED" : "BLOCKED"} (${report.filesScanned} files, ${report.blockCount} blocks)`);
+        for (const f of report.findings) {
+          console.log(`  [${f.severity.toUpperCase()}] ${f.code} (${f.file}:${f.lineNumber}): ${f.remediation}`);
         }
       }
       return report.passed ? 0 : 2;
