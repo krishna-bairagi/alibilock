@@ -133,3 +133,14 @@ All five planes interoperate natively via pinned Ed25519 cryptographic receipts,
 | **3 · SQL & Migrations** | [**RowLatch**](https://github.com/krishna-bairagi/rowlatch) | Snapshot FK-cascade blast-radius prover, PG 15-18 DDL locks, Expand-Contract, RLS & CAS UNDO | [Live Playground](https://rowlatch-playground-krishna-bairagis-projects-3d510404.vercel.app) | `curl -fsSL https://raw.githubusercontent.com/krishna-bairagi/rowlatch/main/install.sh \| sh` |
 | **4 · External APIs & Spend** | [**IdemSeal**](https://github.com/krishna-bairagi/idemseal) | RFC 8785 idempotency, 504 webhook reconciliation, Escrow Outbox, DLQ & financial velocity breaker | [Live Playground](https://idemseal-playground-krishna-bairagis-projects-3d510404.vercel.app) | `curl -fsSL https://raw.githubusercontent.com/krishna-bairagi/idemseal/main/install.sh \| sh` |
 | **5 · Browser & WebMCP** | [**DomClamp**](https://github.com/krishna-bairagi/domclamp) | Two-phase T0/T1 DOM Witness, clickjack/WCAG/WebMCP firewall & 5-Plane Quintet Compliance Pack | [Live Playground](https://domclamp-playground-krishna-bairagis-projects-3d510404.vercel.app) | `curl -fsSL https://raw.githubusercontent.com/krishna-bairagi/domclamp/main/install.sh \| sh` |
+
+## Empirical Performance (`bun run bench`)
+
+Measured locally on **Bun 1.5.0 (`darwin/arm64`)** — reproduce anytime with `bun run bench` or `bun run bench -- --json`:
+
+| Hot-Path Operation | p50 | p95 | p99 | Throughput |
+| :--- | ---: | ---: | ---: | ---: |
+| `parseTranscript + verifySession` (narrowed + diff tamper) | 13.46 µs | 22.58 µs | 206.21 µs | **35,604 ops/s** |
+| `auditDependencyDiff` (100KB unified PR diff) | 0.41 ms | 0.85 ms | 3.26 ms | **179.33 MB/s** |
+| `auditPrCiSabotage` (100KB CI workflow diff) | 0.54 ms | 0.88 ms | 1.01 ms | **160.25 MB/s** |
+| `auditToolCallOutcomes` (20-call HTTP batch) | 11.21 µs | 26.87 µs | 48.67 µs | **55,449 ops/s** |

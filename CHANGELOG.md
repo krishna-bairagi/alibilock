@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.6.0] - 2026-12-28
+
+### Added
+- **Reproducible Empirical Latency & Throughput Benchmark Suite (`benchmarks/bench.ts` + `bun run bench`):** Measures p50/p95/p99 and MB/s across `parseTranscript + verifySession` (35.6k ops/s, p50 13.5 µs), 100KB `auditDependencyDiff` (179.3 MB/s), 100KB `auditPrCiSabotage` (160.3 MB/s), and 20-call `auditToolCallOutcomes` batches (55.4k ops/s), with `--json` output and results documented in `README.md`.
+
 ## [1.5.0] - 2026-12-28
 
 ### Added

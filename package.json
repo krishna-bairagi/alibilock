@@ -1,7 +1,7 @@
 {
   "name": "alibilock-monorepo",
   "private": true,
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Deterministic Coding-Agent Claim, Transcript Causality & Anti-Test-Gaming Verifier + False-Positive-Proof Stop-Hook Loop, Local Web Studio & Live Browser Playground.",
   "bin": {
     "alibilock": "./dist/alibilock.js"
@@ -19,7 +19,8 @@
     "build:cli": "bun build packages/cli/src/index.ts --outfile dist/alibilock.js --target bun",
     "build:playground": "bun build apps/playground/src/main.ts --outdir apps/playground/public --target browser --format=iife --minify",
     "test:ui": "bun run build:playground && bun run tests/browser/run.ts",
-    "studio": "bun run packages/cli/src/index.ts studio"
+    "studio": "bun run packages/cli/src/index.ts studio",
+    "bench": "bun run benchmarks/bench.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",
